@@ -304,7 +304,7 @@ class FxMenu:
                 page.add(0, "−", R(lambda key=effect_id: self._bump_audio(key, -1)))
                 page.add(0, "+", R(lambda key=effect_id: self._bump_audio(key, 1)))
         page.addGap()
-        page.add(0, "Применить Audio FX (%d/2)" % len(self.audio_chain), R(self._apply_audio_chain))
+        page.add(0, "Применить Audio FX (%d/%d)" % (len(self.audio_chain), audio_fx.MAX_AUDIO_CHAIN_STEPS), R(self._apply_audio_chain))
         page.add(0, "Сбросить Audio FX", R(self._clear_audio_chain))
         return page
 
@@ -322,7 +322,7 @@ class FxMenu:
         selected, _ = self._audio_step(effect_id)
         if selected:
             self.audio_chain = [step for step in self.audio_chain if step[0] != effect_id]
-        elif len(self.audio_chain) < 2:
+        elif len(self.audio_chain) < audio_fx.MAX_AUDIO_CHAIN_STEPS:
             self.audio_chain.append([effect_id, 1])
         self._notify_audio_chain()
         self._audio_levels()
