@@ -138,17 +138,20 @@ def render(clone, record, effect_id, high_quality, progress=None):
                 bitmap.recycle()
 
 
-def render_portrait_preview(entry, record, strength):
-    """Render a temporary Portrait Lite preview without modifying the PhotoEntry."""
+def render_portrait_preview(entry, record, strength, mode="lite", mask=None):
+    """Render a temporary portrait preview and return (output, reusable ML mask)."""
     source_path = (record.base if record is not None and record.base else
                    (entry.filterPath if entry.filterPath is not None else str(entry.path)))
     source = _load(str(source_path), 1280)
     backend = AndroidBackend()
     output = None
     try:
-        output = effects.run("portrait:%.2f" % max(0.0, min(1.0, float(strength))),
-                             backend, source)
-        return output
+        amount = max(0.0, min(1.0, float(strength)))
+        if mode == "ai":
+            output, mask = effects.portrait_ai(backend, source, amount, mask)
+        else:
+            output = effects.portrait(backend, source, amount)
+        return output, mask
     except BaseException:
         if output is not None and not output.isRecycled():
             output.recycle()
