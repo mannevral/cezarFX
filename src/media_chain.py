@@ -148,7 +148,7 @@ def encode_audio_chain(chain):
     payload = len(steps)
     shift = 3
     for effect, level in steps:
-        if effect not in AUDIO_EFFECT_INDEX:
+        if effect not in AUDIO_EFFECT_INDEX or effect not in audio_fx.PRESETS:
             raise ValueError("unknown audio effect: " + effect)
         payload |= AUDIO_EFFECT_INDEX[effect] << shift
         shift += 5
@@ -178,7 +178,10 @@ def decode_audio_chain(value, point=None):
             shift += 4
             if index < 1 or index > len(AUDIO_EFFECT_IDS) or repeat > MAX_AUDIO_LEVEL:
                 return ()
-            result.append((AUDIO_EFFECT_IDS[index - 1], repeat))
+            effect_id = AUDIO_EFFECT_IDS[index - 1]
+            if effect_id not in audio_fx.PRESETS:
+                return ()
+            result.append((effect_id, repeat))
         return tuple(result)
 
     # Backward compatibility with 2.4.x / 2.5.0 two-effect encoding.
@@ -191,9 +194,15 @@ def decode_audio_chain(value, point=None):
     second_repeat = (payload & 0x0f) + 1
     if first_index < 1 or first_index > len(LEGACY_AUDIO_EFFECT_IDS):
         return ()
-    result = [(LEGACY_AUDIO_EFFECT_IDS[first_index - 1], max(1, min(MAX_AUDIO_LEVEL, first_repeat)))]
+    first_effect = LEGACY_AUDIO_EFFECT_IDS[first_index - 1]
+    if first_effect not in audio_fx.PRESETS:
+        return ()
+    result = [(first_effect, max(1, min(MAX_AUDIO_LEVEL, first_repeat)))]
     if second_index:
         if second_index > len(LEGACY_AUDIO_EFFECT_IDS):
             return ()
-        result.append((LEGACY_AUDIO_EFFECT_IDS[second_index - 1], max(1, min(MAX_AUDIO_LEVEL, second_repeat))))
+        second_effect = LEGACY_AUDIO_EFFECT_IDS[second_index - 1]
+        if second_effect not in audio_fx.PRESETS:
+            return tuple(result)
+        result.append((second_effect, max(1, min(MAX_AUDIO_LEVEL, second_repeat))))
     return tuple(result)
