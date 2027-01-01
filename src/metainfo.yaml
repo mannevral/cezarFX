@@ -2,7 +2,7 @@ id: cezar_image_fx
 name: "ČEZAR FX"
 description: "Фото- и видеоэффекты, Audio FX «Шакал звука» с градациями и усилением баса и AI Portrait. Всё локально на устройстве."
 author: ČEZAR
-version: "2.6.9"
+version: "2.6.10"
 permissions:
   - ui
   - hooks
