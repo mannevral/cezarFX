@@ -222,3 +222,22 @@ _ENGINES = {"neural": neural, "y2k": y2k, "vibe": vibe, "grade": grade, "upscale
 def run(effect_id, backend, source):
     profile, level = filters.split_id(effect_id)
     return _ENGINES[profile.engine](backend, source, profile.levels[level])
+
+def run_chain(steps, backend, source):
+    """Render an ordered list of (effect_id, repeat) steps in one source pass."""
+    current = source
+    owned = []
+    try:
+        for effect_id, repeat in steps:
+            for _ in range(max(1, min(12, int(repeat)))):
+                output = run(effect_id, backend, current)
+                if current is not source and current is not output:
+                    backend.release(current)
+                current = output
+                owned.append(output)
+        return current
+    except BaseException:
+        for image in owned:
+            if image is not current:
+                backend.release(image)
+        raise
