@@ -1,0 +1,489 @@
+exteraless 13.3.1-996db78 (996db78)
+Android 17 (API 37)
+OnePlus CPH2723
+Exited 2027-01-01T19:35:57.789Z, importance 100, pss 0K, rss 183920K
+
+SIGSEGV: signal 11, code 1 (SEGV_MAPERR), fault addr 0xb40000781fa00000
+pid: 1411, tid: 32671  >>> com.exteraless.app <<<
+
+--- tid 32671 "drishti_gl_runn" ---
+  NOTE: Function names and BuildId information is missing for some frames due
+  NOTE: to unreadable libraries. For unwinds of apps, only shared libraries
+  NOTE: found under the lib/ directory are readable.
+  NOTE: On this device, run setenforce 0 to make the libraries readable.
+  NOTE: Unreadable libraries:
+  NOTE:   /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #00 pc 000000000045edd0  /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #01 pc 000000000050661c  /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #02 pc 0000000000509318  /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #03 pc 000000000050a270  /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #04 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #05 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 14621 "CXCP-IO-05" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c3e4  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+436) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e58bc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await+1116)
+  #05 pc 00000000005d3754  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take+100)
+  #06 pc 00000000005cc8c4  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat ([DEDUPED]+36)
+  #07 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #08 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #09 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #10 pc 00000000006bf93c  /apex/com.android.art/lib64/libart.so (nterp_helper+2124) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 00000000002261dc  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads.withAndroidPriority$lambda$0$0+12)
+  #12 pc 00000000006b1c6c  /apex/com.android.art/lib64/libart.so (nterp1_op_invoke_static+44) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 0000000000226130  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads.$r8$lambda$-5dskTImH9PRNFfZUGKLfp0vmrk+0)
+  #14 pc 00000000006b1c6c  /apex/com.android.art/lib64/libart.so (nterp1_op_invoke_static+44) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #15 pc 0000000000225f8c  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads$$ExternalSyntheticLambda2.run+8)
+  #16 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #17 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #18 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #19 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #20 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #21 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #22 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 1941 "magnifier pixel" ---
+  #00 pc 000000000010e08c  /apex/com.android.runtime/lib64/bionic/libc.so (__epoll_pwait+12) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000000169d4  /system/lib64/libutils.so (android::Looper::pollOnce(int, int*, int*, void**)+244) (BuildId: e30d75711ef331c1891e311eb434e7c0)
+  #02 pc 000000000022d68c  /system/lib64/libandroid_runtime.so (android::android_os_MessageQueue_nativePollOnce(_JNIEnv*, _jobject*, long, int) (.__uniq.190462215528616872930035678816392364378)+48) (BuildId: ebb950dc0b2443501990c4b337efa72f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 0000000000b39fc0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.nextLegacy+160)
+  #05 pc 0000000000b3fd60  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.next+48)
+  #06 pc 0000000000b2f518  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loopOnce+88)
+  #07 pc 0000000000b2f43c  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loop+380)
+  #08 pc 0000000000b1fefc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.HandlerThread.run+572)
+  #09 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #10 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #14 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 29507 "OkHttp Connecti" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 0000000000379f84  /apex/com.android.art/lib64/libart.so (art::ConditionVariable::TimedWait(art::Thread*, long, int)+296) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 00000000005bcce4  /apex/com.android.art/lib64/libart.so (art::Monitor::Wait(art::Thread*, art::ObjPtr<art::mirror::Object>, long, int, bool, art::ThreadState)+752) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8368  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+88)
+  #04 pc 00000000006ec108  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (com.android.okhttp.ConnectionPool$1.run+200)
+  #05 pc 00000000005d6fdc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+812)
+  #06 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #07 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #08 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #09 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #10 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #13 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 14618 "CXCP-IO-04" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c3e4  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+436) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e58bc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await+1116)
+  #05 pc 00000000005d3754  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take+100)
+  #06 pc 00000000005cc8c4  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat ([DEDUPED]+36)
+  #07 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #08 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #09 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #10 pc 00000000006bf93c  /apex/com.android.art/lib64/libart.so (nterp_helper+2124) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 00000000002261dc  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads.withAndroidPriority$lambda$0$0+12)
+  #12 pc 00000000006b1c6c  /apex/com.android.art/lib64/libart.so (nterp1_op_invoke_static+44) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 0000000000226130  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads.$r8$lambda$-5dskTImH9PRNFfZUGKLfp0vmrk+0)
+  #14 pc 00000000006b1c6c  /apex/com.android.art/lib64/libart.so (nterp1_op_invoke_static+44) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #15 pc 0000000000225f8c  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads$$ExternalSyntheticLambda2.run+8)
+  #16 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #17 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #18 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #19 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #20 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #21 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #22 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 32653 "Thread-113" ---
+  NOTE: Function names and BuildId information is missing for some frames due
+  NOTE: to unreadable libraries. For unwinds of apps, only shared libraries
+  NOTE: found under the lib/ directory are readable.
+  NOTE: On this device, run setenforce 0 to make the libraries readable.
+  NOTE: Unreadable libraries:
+  NOTE:   /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000008ae868  /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #02 pc 00000000008ae944  /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #03 pc 00000000005f6c34  /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #04 pc 00000000008b078c  /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #05 pc 0000000000567ab8  /data/user_de/0/com.google.android.gms/app_chimera/m/0000019a/dl-MlkitSubjectSegmentation.optional_264965100400.apk
+  #06 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #07 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 2518 "pool-15-thread-" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c3e4  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+436) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e58bc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await+1116)
+  #05 pc 00000000005ceaf8  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.LinkedBlockingQueue.take+120)
+  #06 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #07 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #08 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #09 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #10 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #14 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #15 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 3630 "pool-16-thread-" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c3e4  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+436) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e58bc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await+1116)
+  #05 pc 00000000005d3754  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take+100)
+  #06 pc 00000000005cc8c4  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat ([DEDUPED]+36)
+  #07 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #08 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #09 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #10 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #11 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #14 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #15 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #16 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 2490 "Firebase Blocki" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c530  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+768) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005cf310  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.LinkedTransferQueue$DualNode.await+816)
+  #05 pc 00000000005da540  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.SynchronousQueue$Transferer.xferLifo+832)
+  #06 pc 00000000005dab18  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.SynchronousQueue.poll+104)
+  #07 pc 00000000005d5598  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+264)
+  #08 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #09 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #10 pc 000000000024a138  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.odex (com.google.firebase.concurrent.CustomThreadFactory$$ExternalSyntheticLambda0.run+264)
+  #11 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #12 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #14 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #15 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #16 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #17 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 1803 "Thread-30" ---
+  #00 pc 000000000010e08c  /apex/com.android.runtime/lib64/bionic/libc.so (__epoll_pwait+12) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 0000000000d4d3dc  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/lib/arm64/libtmessages.49.so (BuildId: 55559a31a869f815f2b12ce959210a7a64276287)
+  #02 pc 0000000000d4f794  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/lib/arm64/libtmessages.49.so (BuildId: 55559a31a869f815f2b12ce959210a7a64276287)
+  #03 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #04 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 2494 "Firebase Blocki" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c530  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+768) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005cf310  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.LinkedTransferQueue$DualNode.await+816)
+  #05 pc 00000000005da540  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.SynchronousQueue$Transferer.xferLifo+832)
+  #06 pc 00000000005dab18  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.SynchronousQueue.poll+104)
+  #07 pc 00000000005d5598  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+264)
+  #08 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #09 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #10 pc 000000000024a138  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.odex (com.google.firebase.concurrent.CustomThreadFactory$$ExternalSyntheticLambda0.run+264)
+  #11 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #12 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #14 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #15 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #16 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #17 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 14372 "CameraX-core_ca" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c3e4  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+436) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e58bc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await+1116)
+  #05 pc 00000000005d3754  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take+100)
+  #06 pc 00000000005cc8c4  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat ([DEDUPED]+36)
+  #07 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #08 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #09 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #10 pc 00000000006bf93c  /apex/com.android.art/lib64/libart.so (nterp_helper+2124) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000023702e  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.core.CameraExecutor$1.$r8$lambda$aeeeXmCRyKT8UqtEOW_p1AJz2G8+14)
+  #12 pc 00000000006b1c6c  /apex/com.android.art/lib64/libart.so (nterp1_op_invoke_static+44) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 0000000000236fa8  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.core.CameraExecutor$1$$ExternalSyntheticLambda0.run+4)
+  #14 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #15 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #16 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #17 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #18 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #19 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #20 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 15260 "binder:1411_10" ---
+  #00 pc 000000000010c04c  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+12) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000000b3990  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+156) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #02 pc 0000000000056c60  /system/lib64/libbinder.so (android::IPCThreadState::joinThreadPool(bool)+512) (BuildId: dc0d410b9f147e9bdb0c85474e69c064)
+  #03 pc 0000000000085a60  /system/lib64/libbinder.so (android::PoolThread::threadLoop()+148) (BuildId: dc0d410b9f147e9bdb0c85474e69c064)
+  #04 pc 0000000000019080  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+248) (BuildId: e30d75711ef331c1891e311eb434e7c0)
+  #05 pc 00000000001d9928  /system/lib64/libandroid_runtime.so (android::AndroidRuntime::javaThreadShell(void*)+96) (BuildId: ebb950dc0b2443501990c4b337efa72f)
+  #06 pc 000000000001b530  /system/lib64/libutils.so (libutil_thread_trampoline(void*) (.__uniq.226528677032898775202282855395389835431)+24) (BuildId: e30d75711ef331c1891e311eb434e7c0)
+  #07 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #08 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 2497 "LottieLow-1" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c3e4  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+436) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e58bc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await+1116)
+  #05 pc 00000000005ceaf8  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.LinkedBlockingQueue.take+120)
+  #06 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #07 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #08 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #09 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #10 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #14 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #15 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 1501 "stageQueue" ---
+  #00 pc 000000000010e08c  /apex/com.android.runtime/lib64/bionic/libc.so (__epoll_pwait+12) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000000169d4  /system/lib64/libutils.so (android::Looper::pollOnce(int, int*, int*, void**)+244) (BuildId: e30d75711ef331c1891e311eb434e7c0)
+  #02 pc 000000000022d68c  /system/lib64/libandroid_runtime.so (android::android_os_MessageQueue_nativePollOnce(_JNIEnv*, _jobject*, long, int) (.__uniq.190462215528616872930035678816392364378)+48) (BuildId: ebb950dc0b2443501990c4b337efa72f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 0000000000b39fc0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.nextLegacy+160)
+  #05 pc 0000000000b3fd60  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.next+48)
+  #06 pc 0000000000b2f518  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loopOnce+88)
+  #07 pc 0000000000b2f43c  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loop+380)
+  #08 pc 00000000002eadd0  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.odex (org.telegram.messenger.DispatchQueue2.run+1312)
+  #09 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #10 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #14 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 1899 "Lottie-1" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c3e4  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+436) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e58bc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await+1116)
+  #05 pc 00000000005ceaf8  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.LinkedBlockingQueue.take+120)
+  #06 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #07 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #08 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #09 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #10 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #14 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #15 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 5626 "InsetsAnimation" ---
+  #00 pc 000000000010e08c  /apex/com.android.runtime/lib64/bionic/libc.so (__epoll_pwait+12) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000000169d4  /system/lib64/libutils.so (android::Looper::pollOnce(int, int*, int*, void**)+244) (BuildId: e30d75711ef331c1891e311eb434e7c0)
+  #02 pc 000000000022d68c  /system/lib64/libandroid_runtime.so (android::android_os_MessageQueue_nativePollOnce(_JNIEnv*, _jobject*, long, int) (.__uniq.190462215528616872930035678816392364378)+48) (BuildId: ebb950dc0b2443501990c4b337efa72f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 0000000000b39fc0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.nextLegacy+160)
+  #05 pc 0000000000b3fd60  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.next+48)
+  #06 pc 0000000000b2f518  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loopOnce+88)
+  #07 pc 0000000000b2f43c  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loop+380)
+  #08 pc 0000000000b1fefc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.HandlerThread.run+572)
+  #09 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #10 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #14 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 14367 "CXCP-04" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c3e4  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+436) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e58bc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await+1116)
+  #05 pc 00000000005d3754  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take+100)
+  #06 pc 00000000005cc8c4  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat ([DEDUPED]+36)
+  #07 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #08 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #09 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #10 pc 00000000006bf93c  /apex/com.android.art/lib64/libart.so (nterp_helper+2124) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 00000000002261dc  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads.withAndroidPriority$lambda$0$0+12)
+  #12 pc 00000000006b1c6c  /apex/com.android.art/lib64/libart.so (nterp1_op_invoke_static+44) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 0000000000226130  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads.$r8$lambda$-5dskTImH9PRNFfZUGKLfp0vmrk+0)
+  #14 pc 00000000006b1c6c  /apex/com.android.art/lib64/libart.so (nterp1_op_invoke_static+44) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #15 pc 0000000000225f8c  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads$$ExternalSyntheticLambda2.run+8)
+  #16 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #17 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #18 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #19 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #20 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #21 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #22 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 14365 "CXCP-02" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c3e4  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+436) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e58bc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await+1116)
+  #05 pc 00000000005d3754  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take+100)
+  #06 pc 00000000005cc8c4  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat ([DEDUPED]+36)
+  #07 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #08 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #09 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #10 pc 00000000006bf93c  /apex/com.android.art/lib64/libart.so (nterp_helper+2124) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 00000000002261dc  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads.withAndroidPriority$lambda$0$0+12)
+  #12 pc 00000000006b1c6c  /apex/com.android.art/lib64/libart.so (nterp1_op_invoke_static+44) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 0000000000226130  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads.$r8$lambda$-5dskTImH9PRNFfZUGKLfp0vmrk+0)
+  #14 pc 00000000006b1c6c  /apex/com.android.art/lib64/libart.so (nterp1_op_invoke_static+44) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #15 pc 0000000000225f8c  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.vdex (androidx.camera.camera2.pipe.core.AndroidThreads$$ExternalSyntheticLambda2.run+8)
+  #16 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #17 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #18 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #19 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #20 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #21 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #22 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 1919 "hwuiTask1" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000000a8c74  /apex/com.android.runtime/lib64/bionic/libc.so (__futex_wait_ex(void volatile*, bool, int, bool, timespec const*)+148) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #02 pc 00000000000b804c  /apex/com.android.runtime/lib64/bionic/libc.so (pthread_cond_wait+76) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #03 pc 00000000000b0140  /system/lib64/libc++.so (std::__1::condition_variable::wait(std::__1::unique_lock<std::__1::mutex>&)+28) (BuildId: 3c55e736843ec0ef5373038263fc7da706a01eba)
+  #04 pc 00000000006fdb40  /system/lib64/libhwui.so (android::uirenderer::CommonPool::workerLoop()+364) (BuildId: 815202f7ad5cc72d985f369a2d5f3b6b)
+  #05 pc 00000000006fdbd0  /system/lib64/libhwui.so (android::uirenderer::CommonPool::CommonPool()::$_0::operator()() const (.__uniq.99815402873434996937524029735804459536)+40) (BuildId: 815202f7ad5cc72d985f369a2d5f3b6b)
+  #06 pc 00000000006fe318  /system/lib64/libhwui.so (void* std::__1::__thread_proxy[abi:nn220000]<std::__1::tuple<std::__1::unique_ptr<std::__1::__thread_struct, std::__1::default_delete<std::__1::__thread_struct>>, android::uirenderer::CommonPool::CommonPool()::$_0>>(void*) (.__uniq.99815402873434996937524029735804459536)+44) (BuildId: 815202f7ad5cc72d985f369a2d5f3b6b)
+  #07 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #08 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 1512 "phoneBookQueue" ---
+  #00 pc 000000000010e08c  /apex/com.android.runtime/lib64/bionic/libc.so (__epoll_pwait+12) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000000169d4  /system/lib64/libutils.so (android::Looper::pollOnce(int, int*, int*, void**)+244) (BuildId: e30d75711ef331c1891e311eb434e7c0)
+  #02 pc 000000000022d68c  /system/lib64/libandroid_runtime.so (android::android_os_MessageQueue_nativePollOnce(_JNIEnv*, _jobject*, long, int) (.__uniq.190462215528616872930035678816392364378)+48) (BuildId: ebb950dc0b2443501990c4b337efa72f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 0000000000b39fc0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.nextLegacy+160)
+  #05 pc 0000000000b3fd60  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.next+48)
+  #06 pc 0000000000b2f518  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loopOnce+88)
+  #07 pc 0000000000b2f43c  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loop+380)
+  #08 pc 00000000002eadd0  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.odex (org.telegram.messenger.DispatchQueue2.run+1312)
+  #09 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #10 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #14 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 1742 "plugins-watchdo" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c530  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+768) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e6e10  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.LockSupport.parkNanos+224)
+  #05 pc 00000000005e601c  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos+412)
+  #06 pc 00000000005d37f8  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take+264)
+  #07 pc 00000000005cc8c4  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat ([DEDUPED]+36)
+  #08 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #09 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #10 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #11 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #12 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #14 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #15 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #16 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #17 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 32623 "globalQueue" ---
+  NOTE: Function names and BuildId information is missing for some frames due
+  NOTE: to unreadable libraries. For unwinds of apps, only shared libraries
+  NOTE: found under the lib/ directory are readable.
+  NOTE: On this device, run setenforce 0 to make the libraries readable.
+  NOTE: Unreadable libraries:
+  NOTE:   /data/user_de/0/com.google.android.gms/app_chimera/m/00000197/dl-VisionFace.optional_264965100400.apk
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000000a8c74  /apex/com.android.runtime/lib64/bionic/libc.so (__futex_wait_ex(void volatile*, bool, int, bool, timespec const*)+148) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #02 pc 00000000000b804c  /apex/com.android.runtime/lib64/bionic/libc.so (pthread_cond_wait+76) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #03 pc 00000000007d3ac0  /data/user_de/0/com.google.android.gms/app_chimera/m/00000197/dl-VisionFace.optional_264965100400.apk
+
+--- tid 32622 "globalQueue" ---
+  NOTE: Function names and BuildId information is missing for some frames due
+  NOTE: to unreadable libraries. For unwinds of apps, only shared libraries
+  NOTE: found under the lib/ directory are readable.
+  NOTE: On this device, run setenforce 0 to make the libraries readable.
+  NOTE: Unreadable libraries:
+  NOTE:   /data/user_de/0/com.google.android.gms/app_chimera/m/00000197/dl-VisionFace.optional_264965100400.apk
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000000a8c74  /apex/com.android.runtime/lib64/bionic/libc.so (__futex_wait_ex(void volatile*, bool, int, bool, timespec const*)+148) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #02 pc 00000000000b804c  /apex/com.android.runtime/lib64/bionic/libc.so (pthread_cond_wait+76) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #03 pc 00000000007d3ac0  /data/user_de/0/com.google.android.gms/app_chimera/m/00000197/dl-VisionFace.optional_264965100400.apk
+
+--- tid 1785 "Thread-26" ---
+  #00 pc 000000000010e08c  /apex/com.android.runtime/lib64/bionic/libc.so (__epoll_pwait+12) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 0000000000d4d3dc  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/lib/arm64/libtmessages.49.so (BuildId: 55559a31a869f815f2b12ce959210a7a64276287)
+  #02 pc 0000000000d4f794  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/lib/arm64/libtmessages.49.so (BuildId: 55559a31a869f815f2b12ce959210a7a64276287)
+  #03 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #04 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 8119 "pool-32-thread-" ---
+  #00 pc 00000000000d04a0  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+32) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 000000000048c3e4  /apex/com.android.art/lib64/libart.so (art::Thread::Park(bool, long)+436) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #02 pc 000000000048bd9c  /apex/com.android.art/lib64/libart.so (art::Unsafe_park(_JNIEnv*, _jobject*, unsigned char, long) (.__uniq.319429422067363160645159987129209045680)+184) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 00000000005e58bc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await+1116)
+  #05 pc 00000000005d3754  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take+100)
+  #06 pc 00000000005cc8c4  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat ([DEDUPED]+36)
+  #07 pc 00000000005d55d0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.getTask+320)
+  #08 pc 00000000005d6eac  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor.runWorker+508)
+  #09 pc 00000000005dbe88  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.util.concurrent.ThreadPoolExecutor$Worker.run+56)
+  #10 pc 000000000043a940  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (java.lang.Thread.run+64)
+  #11 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #14 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #15 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #16 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 1470 "MediaStreamingP" ---
+  #00 pc 000000000010e08c  /apex/com.android.runtime/lib64/bionic/libc.so (__epoll_pwait+12) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000000169d4  /system/lib64/libutils.so (android::Looper::pollOnce(int, int*, int*, void**)+244) (BuildId: e30d75711ef331c1891e311eb434e7c0)
+  #02 pc 000000000022d68c  /system/lib64/libandroid_runtime.so (android::android_os_MessageQueue_nativePollOnce(_JNIEnv*, _jobject*, long, int) (.__uniq.190462215528616872930035678816392364378)+48) (BuildId: ebb950dc0b2443501990c4b337efa72f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 0000000000b39fc0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.nextLegacy+160)
+  #05 pc 0000000000b3fd60  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.next+48)
+  #06 pc 0000000000b2f518  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loopOnce+88)
+  #07 pc 0000000000b2f43c  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loop+380)
+  #08 pc 0000000000b1fefc  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.HandlerThread.run+572)
+  #09 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #10 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #13 pc 00000000000b8ee4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+184) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #14 pc 00000000000aa0e8  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+
+--- tid 1928 "files_database_" ---
+  #00 pc 000000000010e08c  /apex/com.android.runtime/lib64/bionic/libc.so (__epoll_pwait+12) (BuildId: 4e9962731c967bc1fd9f838d988c549d)
+  #01 pc 00000000000169d4  /system/lib64/libutils.so (android::Looper::pollOnce(int, int*, int*, void**)+244) (BuildId: e30d75711ef331c1891e311eb434e7c0)
+  #02 pc 000000000022d68c  /system/lib64/libandroid_runtime.so (android::android_os_MessageQueue_nativePollOnce(_JNIEnv*, _jobject*, long, int) (.__uniq.190462215528616872930035678816392364378)+48) (BuildId: ebb950dc0b2443501990c4b337efa72f)
+  #03 pc 00000000011d8c50  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (art_jni_trampoline+112)
+  #04 pc 0000000000b39fc0  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.nextLegacy+160)
+  #05 pc 0000000000b3fd60  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.MessageQueue.next+48)
+  #06 pc 0000000000b2f518  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loopOnce+88)
+  #07 pc 0000000000b2f43c  /data/misc/apexdata/com.android.art/dalvik-cache/arm64/boot.oat (android.os.Looper.loop+380)
+  #08 pc 00000000002eadd0  /data/app/~~O5hqy4AxJ65TfMPXhmAsZg==/com.exteraless.app-T-H0qn7DTWZMIYkZpAYSdQ==/oat/arm64/base.odex (org.telegram.messenger.DispatchQueue2.run+1312)
+  #09 pc 0000000000270cf4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #10 pc 000000000023ba68  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+224) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #11 pc 000000000055c204  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1400) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  #12 pc 000000000055bc78  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: a47994c420371ffbd05d16fc9a15ac9f)
+  # 
