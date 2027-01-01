@@ -49,6 +49,17 @@ class AudioFxTest(unittest.TestCase):
         self.assertGreater(processor.total_frames, 0)
         self.assertTrue(processor.history)
 
+    def test_realtime_processor_is_chunk_safe_and_changes_audio(self):
+        source = self.tone(seconds=0.4, rate=16000)
+        processor = audio_fx.AudioStreamProcessor(
+            [("telephone", 1), ("echo", 1), ("voice_feminine", 1)], 16000, 1,
+            realtime=True)
+        chunks = [source[i:i + 1024] for i in range(0, len(source), 1024)]
+        output = b"".join(processor.process_pcm(chunk) for chunk in chunks)
+        self.assertEqual(len(source), len(output))
+        self.assertNotEqual(source, output)
+        self.assertEqual(6400, processor.total_frames)
+
     def test_stream_processor_voice_chain(self):
         source = self.tone(seconds=0.3, rate=16000)
         processor = audio_fx.AudioStreamProcessor(
