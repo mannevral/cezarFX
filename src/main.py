@@ -163,13 +163,32 @@ class CezarImageFx(BasePlugin):
             info = get_private_field(message, "videoEditedInfo")
             state = get_private_field(info, "filterState") if info is not None else None
             chain = self.video.audio_chain_of(state)
-            if chain:
-                self.audio_pending[self._thread_id()] = chain
+            if not chain or bool(get_private_field(info, "muted")):
+                return
+            volume = float(get_private_field(info, "volume"))
+            sounds = get_private_field(info, "mixedSoundInfos")
+            forced = abs(volume - 1.0) < 0.001 and (sounds is None or sounds.isEmpty())
+            gain = 1.0
+            if forced:
+                # A tiny temporary attenuation makes Telegram decode/re-encode the
+                # source audio instead of copying AAC packets unchanged. The PCM hook
+                # restores this gain before applying the selected effect chain.
+                set_private_field(info, "volume", jfloat(0.998))
+                gain = 1.0 / 0.998
+            self.audio_pending[self._thread_id()] = {
+                "chain": chain, "gain": gain, "info": info,
+                "original_volume": volume if forced else None,
+            }
         except Exception:
             self.log(traceback.format_exc())
 
     def _after_convert_video(self, param):
-        self.audio_pending.pop(self._thread_id(), None)
+        pending = self.audio_pending.pop(self._thread_id(), None)
+        if pending is not None and pending["original_volume"] is not None:
+            try:
+                set_private_field(pending["info"], "volume", jfloat(pending["original_volume"]))
+            except Exception:
+                self.log(traceback.format_exc())
 
     def _after_audio_mix(self, param):
         try:
@@ -177,12 +196,14 @@ class CezarImageFx(BasePlugin):
             identity = int(jclass("java.lang.System").identityHashCode(recorder))
             processor = self.audio_sessions.get(identity)
             if processor is None:
-                chain = self.audio_pending.pop(self._thread_id(), ())
-                if not chain:
+                pending = self.audio_pending.get(self._thread_id())
+                if not pending:
                     return
                 sample_rate = int(get_private_field(recorder, "sampleRate"))
                 channels = int(get_private_field(recorder, "channelCount"))
-                processor = self.audio_fx.AudioStreamProcessor(chain, sample_rate, channels)
+                processor = self.audio_fx.AudioStreamProcessor(
+                    pending["chain"], sample_rate, channels)
+                processor.input_gain = pending["gain"]
                 self.audio_sessions[identity] = processor
             buffer = param.args[0]
             count = int(buffer.position())
