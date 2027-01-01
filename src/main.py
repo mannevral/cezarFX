@@ -391,12 +391,19 @@ class CezarImageFx(BasePlugin):
             if count <= 0:
                 self.log("Audio FX: пустой PCM-буфер в mix")
                 return
-            samples = [int(buffer.get(index)) for index in range(count)]
-            pcm = struct.pack("<%dh" % count, *samples)
+            # AudioRecoder.mix exposes signed 16-bit PCM in a ByteBuffer.
+            # Its position/limit are byte offsets, not sample counts.
+            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            byte_count = count - (count % 2)
+            sample_count = byte_count // 2
+            if sample_count <= 0:
+                return
+            samples = [int(buffer.getShort(index * 2)) for index in range(sample_count)]
+            pcm = struct.pack("<%dh" % sample_count, *samples)
             processed = processor.process_pcm(pcm)
-            values = struct.unpack("<%dh" % count, processed)
+            values = struct.unpack("<%dh" % sample_count, processed)
             for index, value in enumerate(values):
-                buffer.put(index, jshort(value))
+                buffer.putShort(index * 2, jshort(value))
         except Exception:
             self.log("Audio FX PCM hook failed:\\n" + traceback.format_exc())
 
@@ -764,6 +771,10 @@ class CezarImageFx(BasePlugin):
                 high_quality = bool(entry.isHighQuality())
             neural = (any(item[0].startswith(("neural:", "portrait_ai:")) for item in chain) if is_chain
                       else effect_id is not None and effect_id.startswith(("neural:", "portrait_ai:")))
+            portrait_mask = (self.portrait_masks.get(key)
+                             if (any(item[0].startswith("portrait_ai:") for item in chain)
+                                 if is_chain else effect_id is not None and effect_id.startswith("portrait_ai:"))
+                             else None)
             self.cancel = threading.Event()
             overlay = self._spinner(viewer, neural)
             progress = (lambda done, total: self._progress(overlay, done, total)) if neural else None
@@ -779,7 +790,8 @@ class CezarImageFx(BasePlugin):
                 if effect_id is None:
                     result = self.editor.render_removal(clone, record, high_quality)
                 else:
-                    result = self.editor.render(clone, record, effect_id, high_quality, progress)
+                    result = self.editor.render(clone, record, effect_id, high_quality, progress,
+                                                portrait_mask=portrait_mask)
             except BaseException as error:      # includes java.lang.OutOfMemoryError
                 if type(error).__name__ == "Cancelled":
                     failure = ""
