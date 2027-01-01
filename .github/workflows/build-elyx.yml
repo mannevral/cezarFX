@@ -5,6 +5,7 @@ on:
     branches:
       - feature/multi-stack-audio-fx
       - feature/portrait-mode
+      - fix/audio-live-portrait-ai
   workflow_dispatch:
 
 jobs:
