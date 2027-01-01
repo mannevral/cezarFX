@@ -46,6 +46,8 @@ class CezarImageFx(BasePlugin):
         self.audio_chain_overrides = {}
         self.portrait_cache = OrderedDict()
         self.portrait_generation = {}
+        self.portrait_masks = {}
+        self.portrait_settings = {}
         self.frames = video.FrameHook(self.log, self._video_failed)
         self.viewer = None
         self.records = {}
@@ -84,6 +86,11 @@ class CezarImageFx(BasePlugin):
         self.alive = False
         self.frames.active = False
         self.portrait_cache.clear()
+        for mask in self.portrait_masks.values():
+            if mask is not None and not mask.isRecycled():
+                mask.recycle()
+        self.portrait_masks.clear()
+        self.portrait_settings.clear()
         self.portrait_generation.clear()
         buttons, self.buttons = self.buttons, []
 
@@ -161,6 +168,10 @@ class CezarImageFx(BasePlugin):
             self.menu_multi.pop(entry_key, None)
             self.audio_chain_overrides.pop(entry_key, None)
             self.portrait_generation.pop(entry_key, None)
+            self.portrait_settings.pop(entry_key, None)
+            mask = self.portrait_masks.pop(entry_key, None)
+            if mask is not None and not mask.isRecycled():
+                mask.recycle()
             for cache_key in [key for key in self.portrait_cache if key[0] == entry_key]:
                 self.portrait_cache.pop(cache_key, None)
             if record is not None and record.hd_before is not None:
@@ -381,9 +392,19 @@ class CezarImageFx(BasePlugin):
             entry_key = self.editor.key_of(entry)
             active_audio_chain = (self.audio_chain_overrides.get(
                 entry_key, self.video.audio_chain_of(video_state)) if is_video else ())
+            active_effect = self._active_effect(entry)
+            saved_portrait = self.portrait_settings.get(entry_key)
+            if saved_portrait is not None:
+                portrait_mode, portrait_strength = saved_portrait
+            elif active_effect and active_effect.startswith("portrait_ai:"):
+                portrait_mode, portrait_strength = "ai", float(active_effect.split(":", 1)[1])
+            elif active_effect and active_effect.startswith("portrait:"):
+                portrait_mode, portrait_strength = "lite", float(active_effect.split(":", 1)[1])
+            else:
+                portrait_mode, portrait_strength = "lite", 0.65
             self.menu_module.FxMenu(
                 get_private_field(viewer, "containerView"), self._button_for(viewer),
-                self._active_effect(entry),
+                active_effect,
                 lambda effect_id: self._start(viewer, effect_id),
                 is_video=is_video,
                 active_chain=active_chain,
@@ -393,39 +414,50 @@ class CezarImageFx(BasePlugin):
                 max_chain_steps=max_chain_steps,
                 multi=self.menu_multi.get(entry_key, False),
                 on_toggle_multi=lambda enabled: self._set_menu_multi(viewer, entry_key, enabled),
-                on_portrait_preview=lambda strength: self._preview_portrait(viewer, entry, strength),
-                on_portrait_apply=lambda strength: self._apply_portrait(viewer, entry, strength),
+                portrait_mode=portrait_mode, portrait_strength=portrait_strength,
+                on_portrait_preview=lambda strength, mode: self._preview_portrait(viewer, entry, strength, mode),
+                on_portrait_apply=lambda strength, mode: self._apply_portrait(viewer, entry, strength, mode),
                 on_portrait_cancel=lambda: self._restore_portrait_preview(viewer, entry),
                 on_portrait_unavailable=lambda: self._error(viewer,
-                    "AI Portrait пока недоступен: локальная модель сегментации и runtime ещё не подключены.")).show()
+                    "AI Portrait недоступен в этой сборке ExteraGram: не найдена библиотека ML Kit.")).show()
         except Exception as error:
             self.log(traceback.format_exc())
             self._error(viewer, "ČEZAR FX: %s" % error)
 
-    def _preview_portrait(self, viewer, entry, strength):
+    def _preview_portrait(self, viewer, entry, strength, mode="lite"):
         entry_key = self.editor.key_of(entry)
+        amount = max(0.0, min(1.0, float(strength)))
+        mode = "ai" if mode == "ai" else "lite"
+        self.portrait_settings[entry_key] = (mode, amount)
         generation = self.portrait_generation.get(entry_key, 0) + 1
         self.portrait_generation[entry_key] = generation
-        cache_key = (entry_key, int(round(max(0.0, min(1.0, float(strength))) * 100)))
+        cache_key = (entry_key, mode, int(round(amount * 100)))
         cached = self.portrait_cache.get(cache_key)
         if cached is not None:
             self.portrait_cache.move_to_end(cache_key)
             self._display_portrait_preview(viewer, entry, cached)
             return
         record = self.records.get(entry_key)
+        existing_mask = self.portrait_masks.get(entry_key) if mode == "ai" else None
 
         def work():
             bitmap = None
+            mask = existing_mask
             failure = None
             try:
-                bitmap = self.editor.render_portrait_preview(entry, record, cache_key[1] / 100.0)
+                bitmap, mask = self.editor.render_portrait_preview(
+                    entry, record, amount, mode, existing_mask)
             except BaseException as error:
                 failure = str(error) or type(error).__name__
                 self.log(traceback.format_exc())
 
             def finish():
+                if mask is not None and mode == "ai" and self.portrait_masks.get(entry_key) is None:
+                    self.portrait_masks[entry_key] = mask
                 if failure is not None:
-                    self._error(viewer, "Portrait Lite: " + failure)
+                    if self.portrait_generation.get(entry_key) == generation:
+                        self._error(viewer, "AI Portrait" if mode == "ai" else "Portrait Lite")
+                        self._error(viewer, failure)
                     return
                 if (not self.alive or self.portrait_generation.get(entry_key) != generation
                         or not call_private(viewer, "isVisible")):
@@ -458,10 +490,14 @@ class CezarImageFx(BasePlugin):
         container.requestLayout()
         container.invalidate()
 
-    def _apply_portrait(self, viewer, entry, strength):
+    def _apply_portrait(self, viewer, entry, strength, mode="lite"):
         entry_key = self.editor.key_of(entry)
+        amount = max(0.0, min(1.0, float(strength)))
+        mode = "ai" if mode == "ai" else "lite"
+        self.portrait_settings[entry_key] = (mode, amount)
         self.portrait_generation[entry_key] = self.portrait_generation.get(entry_key, 0) + 1
-        self._start(viewer, "portrait:%.2f" % max(0.0, min(1.0, float(strength))))
+        effect_id = ("portrait_ai:" if mode == "ai" else "portrait:") + "%.2f" % amount
+        self._start(viewer, effect_id)
 
     def _restore_portrait_preview(self, viewer, entry):
         entry_key = self.editor.key_of(entry)
