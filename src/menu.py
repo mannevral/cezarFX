@@ -301,8 +301,19 @@ class FxMenu:
         page = self.audio_page
         page.add(_icon("ic_ab_back"), "Audio FX", R(lambda: self._swipe().closeForeground()))
         page.addGap()
+        TextView = jclass("android.widget.TextView")
+        Typeface = jclass("android.graphics.Typeface")
+        LayoutParams = jclass("android.widget.LinearLayout$LayoutParams")
+        note = TextView(self.container.getContext())
+        note.setText("Пока доступен только один эффект. Свои идеи пишите в обсуждение канала.")
+        note.setTextSize(11.0)
+        note.setTypeface(Typeface.create("sans-serif", Typeface.ITALIC))
+        note.setAlpha(0.72)
+        note.setGravity(Gravity.CENTER)
+        note.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(2),
+                        AndroidUtilities.dp(12), AndroidUtilities.dp(10))
+        page.addView(note, LayoutParams(-1, -2))
         labels = {
-            "telephone": "Телефон",
             "shakal": "Шакал звука · мемный цифровой развал",
         }
         active_id = self.audio_chain[0][0] if self.audio_chain else None
