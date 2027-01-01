@@ -441,6 +441,17 @@ class AudioStreamProcessor:
             mono = self._apply_stream_chain(mono)
         return _encode(_mix_mono(samples, mono, self.channels))
 
+    def process_samples(self, samples):
+        """Process signed PCM16 samples from a Java ShortBuffer."""
+        values = [int(value) for value in samples]
+        usable = len(values) - (len(values) % self.channels)
+        if usable <= 0 or not self.chain:
+            return values
+        pcm = struct.pack("<%dh" % usable, *values[:usable])
+        output = self.process_pcm(pcm)
+        processed = list(struct.unpack("<%dh" % (len(output) // 2), output))
+        return processed + values[usable:]
+
     def process_pcm(self, pcm):
         if not self.chain or not pcm:
             return pcm
