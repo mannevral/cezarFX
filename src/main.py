@@ -762,8 +762,8 @@ class CezarImageFx(BasePlugin):
                 high_quality = record.hd_before
             else:
                 high_quality = bool(entry.isHighQuality())
-            neural = (any(item[0].startswith("neural:") for item in chain) if is_chain
-                      else effect_id is not None and effect_id.startswith("neural:"))
+            neural = (any(item[0].startswith(("neural:", "portrait_ai:")) for item in chain) if is_chain
+                      else effect_id is not None and effect_id.startswith(("neural:", "portrait_ai:")))
             self.cancel = threading.Event()
             overlay = self._spinner(viewer, neural)
             progress = (lambda done, total: self._progress(overlay, done, total)) if neural else None
