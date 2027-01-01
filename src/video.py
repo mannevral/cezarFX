@@ -86,7 +86,7 @@ def effect_of(state):
 def audio_chain_of(state):
     if state is None or int(state.blurType) != 0:
         return ()
-    return decode_audio_chain(state.blurExcludeSize)
+    return decode_audio_chain(state.blurExcludeSize, state.blurExcludePoint)
 
 
 def _copy_state(state):
@@ -94,6 +94,7 @@ def _copy_state(state):
     if state is not None:
         for name in _VALUES + _OTHER:
             setattr(copy, name, getattr(state, name))
+        copy.blurExcludePoint = PointF(state.blurExcludePoint.x, state.blurExcludePoint.y)
     else:
         copy.blurExcludeSize = 0.35
         copy.blurExcludePoint = PointF(0.5, 0.5)
@@ -134,10 +135,9 @@ def with_audio_chain(state, chain):
     copy = _copy_state(state)
     if int(copy.blurType) != 0 and chain:
         raise ValueError("сначала отключите штатное размытие: его настройки заняты")
-    if chain:
-        copy.blurExcludeSize = encode_audio_chain(chain)
-    elif audio_chain_of(copy):
-        copy.blurExcludeSize = 0.35
+    encoded, point_x, point_y = encode_audio_chain(chain)
+    copy.blurExcludeSize = encoded
+    copy.blurExcludePoint.set(point_x, point_y)
     untouched = all(not getattr(copy, name) for name in _VALUES)
     if untouched and copy.curvesToolValue.shouldBeSkipped() and not chain_of(copy) and not chain:
         return None
