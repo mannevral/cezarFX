@@ -289,21 +289,28 @@ class FxMenu:
                 return True, repeat
         return False, 0
 
+    def _notify_audio_chain(self):
+        if self.on_pick_audio_chain is not None:
+            self.on_pick_audio_chain(tuple((key, repeat) for key, repeat in self.audio_chain))
+
     def _toggle_audio_step(self, effect_id):
         selected, _ = self._audio_step(effect_id)
         if selected:
             self.audio_chain = [step for step in self.audio_chain if step[0] != effect_id]
         elif len(self.audio_chain) < 2:
             self.audio_chain.append([effect_id, 1])
+        self._notify_audio_chain()
         self._audio_levels()
 
     def _bump_audio(self, effect_id, delta):
         self.audio_chain = [[key, max(1, min(MAX_REPEAT, repeat + delta)) if key == effect_id else repeat]
                             for key, repeat in self.audio_chain]
+        self._notify_audio_chain()
         self._audio_levels()
 
     def _clear_audio_chain(self):
         self.audio_chain = []
+        self._notify_audio_chain()
         self._audio_levels()
 
     def _apply_audio_chain(self):
