@@ -17,6 +17,13 @@ class FakeEngine:
         return (source, effect_id)
 
 
+class FailingEngine:
+    def run(self, effect_id, backend, source):
+        if effect_id == "fail":
+            raise RuntimeError("render failed")
+        return (source, effect_id)
+
+
 class EffectChainTest(unittest.TestCase):
     def test_normalize_clamps_repeat(self):
         chain = effect_chain.normalize_chain([("a", 0), ("b", 99)])
@@ -33,6 +40,13 @@ class EffectChainTest(unittest.TestCase):
             FakeEngine(), backend, "source", [("a", 2), ("b", 1)])
         self.assertEqual(result, ((("source", "a"), "a"), "b"))
         self.assertEqual(len(backend.released), 2)
+
+    def test_failed_chain_releases_only_live_intermediate(self):
+        backend = FakeBackend()
+        with self.assertRaises(RuntimeError):
+            effect_chain.apply_photo_chain(
+                FailingEngine(), backend, "source", [("a", 1), ("fail", 1)])
+        self.assertEqual(backend.released, [("source", "a")])
 
     def test_invalid_step_rejected(self):
         with self.assertRaises(ValueError):
