@@ -1,0 +1,194 @@
+"""ČEZAR FX audio DSP primitives.
+
+Input/output: interleaved signed PCM16 little-endian bytes. No third-party
+libraries; intended for the plugin's Android Python runtime. This module is
+independent from the video-frame shader path. The media pipeline must decode,
+process, encode AAC and mux the resulting track before these effects reach an
+exported video.
+"""
+
+import math
+import struct
+
+
+PRESETS = {
+    "telephone": "Telephone",
+    "radio": "Radio 80s",
+    "bad_mic": "Bad microphone",
+    "muffled": "Muffled / behind a wall",
+    "underwater": "Underwater",
+    "megaphone": "Megaphone",
+    "bitcrush": "8-bit",
+    "lofi": "Low bitrate",
+    "overdrive": "Overdrive",
+    "static": "Static / crackle",
+    "robot": "Robot",
+    "echo": "Echo",
+    "small_room": "Small room",
+    "cave": "Cave reverb",
+    "vinyl": "Vinyl noise",
+}
+
+
+def _clamp(value):
+    return max(-32768, min(32767, int(value)))
+
+
+def _decode(pcm, channels):
+    if channels not in (1, 2):
+        raise ValueError("channels must be 1 or 2")
+    if len(pcm) % (2 * channels):
+        raise ValueError("PCM16 buffer has an incomplete frame")
+    count = len(pcm) // 2
+    return list(struct.unpack("<%dh" % count, pcm))
+
+
+def _encode(samples):
+    return struct.pack("<%dh" % len(samples), *[_clamp(x) for x in samples])
+
+
+def _frame_mono(samples, channels):
+    if channels == 1:
+        return samples[:]
+    return [(samples[i] + samples[i + 1]) * 0.5
+            for i in range(0, len(samples), 2)]
+
+
+def _mix_mono(samples, mono, channels):
+    if channels == 1:
+        return mono
+    out = []
+    for value in mono:
+        out.extend((value, value))
+    return out
+
+
+def _lowpass(signal, rate, cutoff):
+    cutoff = max(40.0, min(rate * 0.45, cutoff))
+    alpha = 1.0 - math.exp(-2.0 * math.pi * cutoff / rate)
+    out, state = [], 0.0
+    for value in signal:
+        state += alpha * (value - state)
+        out.append(state)
+    return out
+
+
+def _highpass(signal, rate, cutoff):
+    low = _lowpass(signal, rate, cutoff)
+    return [a - b for a, b in zip(signal, low)]
+
+
+def _delay(signal, rate, seconds, feedback, wet):
+    delay = max(1, int(rate * seconds))
+    out = signal[:]
+    for i in range(delay, len(signal)):
+        echo = out[i - delay]
+        out[i] += echo * feedback * wet
+    return out
+
+
+def _reverb(signal, rate, wet, room):
+    out = signal[:]
+    # Short, decorrelated taps approximate a compact Schroeder-style tail.
+    taps = (0.029, 0.041, 0.053, 0.071) if room else (0.083, 0.127, 0.181, 0.239)
+    gains = (0.32, 0.24, 0.17, 0.11) if room else (0.48, 0.36, 0.27, 0.18)
+    for seconds, gain in zip(taps, gains):
+        shift = max(1, int(rate * seconds))
+        amount = wet * gain
+        for i in range(shift, len(signal)):
+            out[i] += signal[i - shift] * amount
+    return out
+
+
+def apply_effect(pcm, sample_rate, channels, effect_id, intensity=1.0,
+                 repeat=1, seed=19):
+    """Apply one named effect repeatedly to PCM16; return PCM16 bytes.
+
+    intensity is clamped to 0..1. repeat is 1..8. Effects are deterministic.
+    """
+    if sample_rate < 8000 or sample_rate > 192000:
+        raise ValueError("unsupported sample rate")
+    if effect_id not in PRESETS:
+        raise ValueError("unknown audio effect: " + str(effect_id))
+    amount = max(0.0, min(1.0, float(intensity)))
+    repeat = max(1, min(8, int(repeat)))
+    source = _decode(pcm, channels)
+    original_peak = max([abs(x) for x in source] or [1])
+
+    for _ in range(repeat):
+        mono = _frame_mono(source, channels)
+        if effect_id in ("telephone", "radio", "megaphone"):
+            low, high = (300, 3400) if effect_id == "telephone" else (
+                (420, 2900) if effect_id == "radio" else (500, 2600))
+            band = _highpass(_lowpass(mono, sample_rate, high), sample_rate, low)
+            if effect_id == "radio":
+                band = [x * 1.18 for x in band]
+            elif effect_id == "megaphone":
+                band = [x * 1.45 for x in band]
+            mono = [a * (1.0 - amount) + b * amount for a, b in zip(mono, band)]
+        elif effect_id in ("bad_mic", "muffled", "underwater"):
+            cutoff = {"bad_mic": 2400, "muffled": 850, "underwater": 520}[effect_id]
+            filtered = _lowpass(mono, sample_rate, cutoff * (1.0 - 0.45 * amount))
+            mono = [a * (1.0 - amount) + b * amount for a, b in zip(mono, filtered)]
+            if effect_id == "underwater":
+                wobble = 1.0 + 0.12 * amount * math.sin(2 * math.pi * 0.7 / sample_rate)
+                mono = [x * wobble for x in mono]
+        elif effect_id == "bitcrush":
+            bits = int(round(16 - 10 * amount))
+            step = float(1 << max(0, 16 - bits))
+            mono = [round(x / step) * step for x in mono]
+        elif effect_id == "lofi":
+            # Band limiting plus quantisation approximates a heavily compressed source.
+            mono = _lowpass(mono, sample_rate, 5200 - 3900 * amount)
+            step = 1.0 + 255.0 * amount
+            mono = [round(x / step) * step for x in mono]
+        elif effect_id == "overdrive":
+            drive = 1.0 + 14.0 * amount
+            mono = [32767.0 * math.tanh((x / 32767.0) * drive) for x in mono]
+        elif effect_id == "static":
+            # Deterministic pseudo-random crackle/noise; no global RNG state.
+            state = int(seed) & 0x7fffffff
+            mixed = []
+            for x in mono:
+                state = (1103515245 * state + 12345) & 0x7fffffff
+                noise = ((state / 1073741823.5) - 1.0) * 9500.0 * amount
+                mixed.append(x * (1.0 - 0.08 * amount) + noise)
+            mono = mixed
+        elif effect_id == "robot":
+            # Ring modulation, intentionally robotic rather than a claimed gender changer.
+            mono = [x * (0.35 + 0.65 * math.sin(2 * math.pi * 42 * i / sample_rate))
+                    for i, x in enumerate(mono)]
+            mono = [x * (1.0 - 0.65 * amount) + y * (0.65 * amount)
+                    for x, y in zip(_frame_mono(source, channels), mono)]
+        elif effect_id == "echo":
+            mono = _delay(mono, sample_rate, 0.19 + 0.20 * amount,
+                          0.45 + 0.20 * amount, 0.65 * amount)
+        elif effect_id in ("small_room", "cave"):
+            mono = _reverb(mono, sample_rate, 0.75 * amount, effect_id == "small_room")
+        elif effect_id == "vinyl":
+            state = int(seed) & 0x7fffffff
+            noisy = []
+            for x in mono:
+                state = (1103515245 * state + 12345) & 0x7fffffff
+                noise = ((state / 1073741823.5) - 1.0) * 900.0 * amount
+                noisy.append(x * (1.0 - 0.04 * amount) + noise)
+            mono = noisy
+            mono = _lowpass(mono, sample_rate, 10500 - 2500 * amount)
+
+        source = _mix_mono(mono, channels)
+        # Keep a sensible headroom after repeated processing.
+        peak = max([abs(x) for x in source] or [1])
+        if peak > 32767:
+            scale = 32767.0 / peak
+            source = [x * scale for x in source]
+
+    return _encode(source)
+
+
+def apply_chain(pcm, sample_rate, channels, chain):
+    """Apply [(effect_id, intensity, repeat), ...] in user-selected order."""
+    result = pcm
+    for effect_id, intensity, repeat in chain:
+        result = apply_effect(result, sample_rate, channels, effect_id,
+                              intensity=intensity, repeat=repeat)
+    return result
