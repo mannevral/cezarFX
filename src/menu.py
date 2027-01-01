@@ -305,7 +305,7 @@ class FxMenu:
         Typeface = jclass("android.graphics.Typeface")
         LayoutParams = jclass("android.widget.LinearLayout$LayoutParams")
         note = TextView(self.container.getContext())
-        note.setText("Пока доступен только один эффект.\\nСвои идеи пишите в обсуждении канала.")
+        note.setText("Пока доступен только один эффект.\nСвои идеи пишите в обсуждении канала.")
         note.setTextSize(11.0)
         note.setTypeface(Typeface.create("sans-serif", Typeface.ITALIC))
         note.setAlpha(0.72)
