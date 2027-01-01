@@ -12,6 +12,8 @@ CODE_BASE = 5000000
 CHAIN_BASE = 7000000
 AUDIO_CHAIN_BASE = 1000000
 MAX_CHAIN_STEPS = 2
+MAX_VIDEO_CHAIN_STEPS = 4
+SECOND_VIDEO_CHAIN_BASE = 12000000
 MAX_REPEAT = 12
 
 
@@ -80,6 +82,49 @@ def decode_video_chain(value):
     if second_index:
         if second_index > len(VIDEO_EFFECT_IDS):
             return ()
+        result.append((VIDEO_EFFECT_IDS[second_index - 1], second_repeat))
+    return tuple(result)
+
+
+def _encode_video_pair(steps, second=False):
+    if not steps:
+        return None
+    if len(steps) == 1 and steps[0][1] == 1 and not second:
+        return CODE_BY_EFFECT[steps[0][0]]
+    first, first_repeat = steps[0]
+    second_effect, second_repeat = steps[1] if len(steps) == 2 else (None, 1)
+    first_index = VIDEO_EFFECT_INDEX[first]
+    second_index = VIDEO_EFFECT_INDEX[second_effect] if second_effect is not None else 0
+    payload = (first_index << 15) | ((first_repeat - 1) << 11) | (second_index << 4)
+    if second_effect is not None:
+        payload |= second_repeat - 1
+    return (SECOND_VIDEO_CHAIN_BASE if second else CHAIN_BASE) + payload
+
+
+def encode_video_chain_parts(chain):
+    steps = _steps(chain, MAX_VIDEO_CHAIN_STEPS)
+    if not steps:
+        return None, None
+    first = _encode_video_pair(steps[:2])
+    second = _encode_video_pair(steps[2:], second=True) if len(steps) > 2 else None
+    return first, second
+
+
+def decode_video_chain_parts(first_value, second_value=0.15):
+    result = list(decode_video_chain(first_value))
+    payload = int(second_value) - SECOND_VIDEO_CHAIN_BASE
+    if payload < 0:
+        return tuple(result)
+    first_index = (payload >> 15) & 0x7f
+    first_repeat = ((payload >> 11) & 0x0f) + 1
+    second_index = (payload >> 4) & 0x7f
+    second_repeat = (payload & 0x0f) + 1
+    if first_index < 1 or first_index > len(VIDEO_EFFECT_IDS):
+        return tuple(result)
+    result.append((VIDEO_EFFECT_IDS[first_index - 1], first_repeat))
+    if second_index:
+        if second_index > len(VIDEO_EFFECT_IDS):
+            return tuple(result[:-1])
         result.append((VIDEO_EFFECT_IDS[second_index - 1], second_repeat))
     return tuple(result)
 
