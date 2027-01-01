@@ -230,10 +230,10 @@ def apply_effect(pcm, sample_rate, channels, effect_id, intensity=1.0,
             mono = _reverb(mono, sample_rate, 0.75 * amount, effect_id == "small_room")
         elif effect_id in ("voice_feminine", "voice_masculine", "voice_child", "voice_deep"):
             semitones, tilt = {
-                "voice_feminine": (4.0, 0.34),
-                "voice_masculine": (-3.0, -0.22),
-                "voice_child": (7.0, 0.48),
-                "voice_deep": (-6.0, -0.38),
+                "voice_feminine": (7.0, 0.62),
+                "voice_masculine": (-7.0, -0.52),
+                "voice_child": (10.0, 0.78),
+                "voice_deep": (-9.0, -0.68),
             }[effect_id]
             mono = _pitch_formant(mono, sample_rate, semitones * amount, tilt * amount)
         elif effect_id == "vinyl":
@@ -274,13 +274,19 @@ class AudioStreamProcessor:
     are unchanged. The overlap is raw input, not already processed audio.
     """
 
-    def __init__(self, chain, sample_rate=44100, channels=2, seed=19):
+    def __init__(self, chain, sample_rate=44100, channels=2, seed=19, realtime=False):
         self.chain = tuple((str(effect), max(1, min(12, int(repeat))))
                            for effect, repeat in chain)
         self.sample_rate = int(sample_rate)
         self.channels = int(channels)
         self.seed = int(seed)
+        self.realtime = bool(realtime)
         self.input_gain = 1.0
+        self.stream_states = []
+        for effect_id, repeat in self.chain:
+            for _ in range(repeat):
+                self.stream_states.append({"effect": effect_id, "lp": {}, "noise": self.seed,
+                                           "delay": None, "delay_pos": 0})
         self.total_frames = 0
         self.history = b""
         context = 0.0
@@ -295,9 +301,127 @@ class AudioStreamProcessor:
             }.get(effect_id, 0.0))
         self.history_frames = min(int(self.sample_rate * context), 18522)
 
+    def _stream_lowpass(self, values, cutoff, state, key):
+        alpha = 1.0 - math.exp(-2.0 * math.pi *
+                               max(40.0, min(self.sample_rate * 0.45, cutoff)) /
+                               self.sample_rate)
+        previous = state["lp"].get(key, 0.0)
+        output = []
+        for value in values:
+            previous += alpha * (value - previous)
+            output.append(previous)
+        state["lp"][key] = previous
+        return output
+
+    def _stream_effect(self, values, state):
+        effect = state["effect"]
+        rate = self.sample_rate
+        amount = 1.0
+        if effect in ("telephone", "radio", "megaphone"):
+            low, high = (300, 3400) if effect == "telephone" else (
+                (420, 2900) if effect == "radio" else (500, 2600))
+            top = self._stream_lowpass(values, high, state, "top")
+            bottom = self._stream_lowpass(top, low, state, "bottom")
+            band = [a - b for a, b in zip(top, bottom)]
+            if effect == "radio":
+                band = [x * 1.28 for x in band]
+            elif effect == "megaphone":
+                band = [x * 1.75 for x in band]
+            return band
+        if effect in ("bad_mic", "muffled", "underwater"):
+            cutoff = {"bad_mic": 1900, "muffled": 700, "underwater": 430}[effect]
+            filtered = self._stream_lowpass(values, cutoff, state, "low")
+            if effect == "underwater":
+                return [x * (1.0 + 0.18 * math.sin(
+                    2.0 * math.pi * 0.7 * (self.total_frames + i) / rate))
+                    for i, x in enumerate(filtered)]
+            return filtered
+        if effect == "bitcrush":
+            step = 64.0
+            return [round(x / step) * step for x in values]
+        if effect == "lofi":
+            filtered = self._stream_lowpass(values, 1600, state, "low")
+            return [round(x / 180.0) * 180.0 for x in filtered]
+        if effect == "overdrive":
+            return [32767.0 * math.tanh((x / 32767.0) * 18.0) for x in values]
+        if effect in ("static", "vinyl"):
+            noise = state["noise"]
+            scale = 14500.0 if effect == "static" else 2600.0
+            result = []
+            for value in values:
+                noise = (1103515245 * noise + 12345) & 0x7fffffff
+                sample = ((noise / 1073741823.5) - 1.0) * scale
+                result.append(value * (0.90 if effect == "static" else 0.97) + sample)
+            state["noise"] = noise
+            if effect == "vinyl":
+                return self._stream_lowpass(result, 7600, state, "vinyl")
+            return result
+        if effect == "robot":
+            return [x * math.sin(2.0 * math.pi * 48.0 *
+                                 (self.total_frames + i) / rate)
+                    for i, x in enumerate(values)]
+        if effect in ("echo", "small_room", "cave"):
+            if effect == "echo":
+                taps = ((0.24, 0.72),)
+                max_seconds = 0.24
+            elif effect == "small_room":
+                taps = ((0.029, 0.48), (0.041, 0.36), (0.053, 0.25), (0.071, 0.17))
+                max_seconds = 0.071
+            else:
+                taps = ((0.083, 0.62), (0.127, 0.48), (0.181, 0.34), (0.239, 0.24))
+                max_seconds = 0.239
+            size = max(1, int(rate * max_seconds) + 1)
+            if state["delay"] is None:
+                state["delay"] = [0.0] * size
+                state["delay_pos"] = 0
+            delay = state["delay"]
+            position = state["delay_pos"]
+            output = []
+            shifts = [(max(1, int(rate * seconds)), gain) for seconds, gain in taps]
+            for sample in values:
+                wet = 0.0
+                for shift, gain in shifts:
+                    wet += delay[(position - shift) % size] * gain
+                result = sample + wet
+                output.append(result)
+                delay[position] = result
+                position = (position + 1) % size
+            state["delay_pos"] = position
+            return output
+        if effect in ("voice_feminine", "voice_masculine", "voice_child", "voice_deep"):
+            semitones, tilt = {
+                "voice_feminine": (7.0, 0.62),
+                "voice_masculine": (-7.0, -0.52),
+                "voice_child": (10.0, 0.78),
+                "voice_deep": (-9.0, -0.68),
+            }[effect]
+            shifted = _pitch_formant(values, rate, semitones, tilt)
+            return shifted
+        return values
+
+    def _process_realtime(self, pcm):
+        frame_bytes = 2 * self.channels
+        if len(pcm) % frame_bytes:
+            raise ValueError("PCM chunk ends in a partial audio frame")
+        samples = _decode(pcm, self.channels)
+        if self.input_gain != 1.0:
+            samples = [sample * self.input_gain for sample in samples]
+        mono = _frame_mono(samples, self.channels)
+        for state in self.stream_states:
+            mono = self._stream_effect(mono, state)
+        peak = max([abs(x) for x in mono] or [1])
+        if peak > 32767:
+            scale = 32767.0 / peak
+            mono = [x * scale for x in mono]
+        output = _mix_mono(samples, mono, self.channels)
+        self.total_frames += len(mono)
+        return _encode(output)
+
     def process_pcm(self, pcm):
         if not self.chain or not pcm:
             return pcm
+        if self.realtime:
+            return self._process_realtime(pcm)
         frame_bytes = 2 * self.channels
         if len(pcm) % frame_bytes:
             raise ValueError("PCM chunk ends in a partial audio frame")
