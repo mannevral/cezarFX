@@ -27,6 +27,10 @@ PRESETS = {
     "small_room": "Small room",
     "cave": "Cave reverb",
     "vinyl": "Vinyl noise",
+    "voice_feminine": "Voice: feminine",
+    "voice_masculine": "Voice: masculine",
+    "voice_child": "Voice: child",
+    "voice_deep": "Voice: deep",
 }
 
 
@@ -85,6 +89,37 @@ def _delay(signal, rate, seconds, feedback, wet):
         echo = out[i - delay]
         out[i] += echo * feedback * wet
     return out
+
+
+def _pitch_formant(signal, rate, semitones, formant_tilt):
+    """Granular pitch shift with fixed duration and a formant-tilt EQ."""
+    ratio = 2.0 ** (float(semitones) / 12.0)
+    grain = max(256, int(rate * 0.045))
+    hop = max(64, grain // 4)
+    half = grain // 2
+    out = [0.0] * len(signal)
+    weights = [0.0] * len(signal)
+    center = 0
+    while center < len(signal):
+        src_center = int(center * ratio)
+        start = center - half
+        for k in range(grain):
+            dst = start + k
+            src = src_center - half + int(k * ratio)
+            if 0 <= dst < len(signal) and 0 <= src < len(signal):
+                window = 0.5 - 0.5 * math.cos(2.0 * math.pi * k / max(1, grain - 1))
+                out[dst] += signal[src] * window
+                weights[dst] += window
+        center += hop
+    shifted = [out[i] / weights[i] if weights[i] > 1e-6 else signal[i]
+               for i in range(len(signal))]
+    if formant_tilt > 0:
+        bright = _highpass(shifted, rate, 900.0)
+        shifted = [a + formant_tilt * b for a, b in zip(shifted, bright)]
+    elif formant_tilt < 0:
+        dark = _lowpass(shifted, rate, 2600.0)
+        shifted = [a + (-formant_tilt) * (b - a) for a, b in zip(shifted, dark)]
+    return shifted
 
 
 def _reverb(signal, rate, wet, room):
@@ -165,6 +200,14 @@ def apply_effect(pcm, sample_rate, channels, effect_id, intensity=1.0,
                           0.45 + 0.20 * amount, 0.65 * amount)
         elif effect_id in ("small_room", "cave"):
             mono = _reverb(mono, sample_rate, 0.75 * amount, effect_id == "small_room")
+        elif effect_id in ("voice_feminine", "voice_masculine", "voice_child", "voice_deep"):
+            semitones, tilt = {
+                "voice_feminine": (4.0, 0.34),
+                "voice_masculine": (-3.0, -0.22),
+                "voice_child": (7.0, 0.48),
+                "voice_deep": (-6.0, -0.38),
+            }[effect_id]
+            mono = _pitch_formant(mono, sample_rate, semitones * amount, tilt * amount)
         elif effect_id == "vinyl":
             state = int(seed) & 0x7fffffff
             noisy = []
