@@ -15,7 +15,6 @@ MAX_AUDIO_CHAIN_STEPS = 1
 
 
 PRESETS = {
-    "telephone": "Телефон",
     "shakal": "Шакал звука",
 }
 
@@ -163,14 +162,13 @@ def apply_effect(pcm, sample_rate, channels, effect_id, intensity=1.0,
 
     for _ in range(repeat):
         mono = _frame_mono(source, channels)
-        if effect_id == "telephone":
-            band = _highpass(_lowpass(mono, sample_rate, 3400), sample_rate, 300)
-            mono = [a * (1.0 - amount) + b * amount for a, b in zip(mono, band)]
-            drive = 1.0 + 1.8 * amount
-            mono = [32767.0 * math.tanh((x / 32767.0) * drive) for x in mono]
-        elif effect_id == "shakal":
-            # Deliberately ugly meme-grade digital degradation:
-            # sample-rate reduction, coarse quantisation and hard clipping.
+        if effect_id == "shakal":
+            # Huge low-shelf boost before the digital destruction stage.
+            # The boosted bass is intentionally allowed to overload and crunch.
+            bass = _lowpass(mono, sample_rate, 185.0)
+            bass_gain = 1.0 + 5.5 * amount
+            mono = [dry + low * (bass_gain - 1.0)
+                    for dry, low in zip(mono, bass)]
             cutoff = 7800.0 - 5900.0 * amount
             mono = _lowpass(mono, sample_rate, cutoff)
             hold_every = max(1, int(round(1.0 + 8.0 * amount)))
@@ -258,15 +256,12 @@ class AudioStreamProcessor:
         effect = state["effect"]
         rate = self.sample_rate
         amount = state["intensity"]
-        if effect == "telephone":
-            top = self._stream_lowpass(values, 3400.0, state, "top")
-            bottom = self._stream_lowpass(top, 300.0, state, "bottom")
-            band = [a - b for a, b in zip(top, bottom)]
-            mixed = [a * (1.0 - amount) + b * amount for a, b in zip(values, band)]
-            drive = 1.0 + 1.8 * amount
-            return [32767.0 * math.tanh((x / 32767.0) * drive) for x in mixed]
         if effect == "shakal":
-            filtered = self._stream_lowpass(values, 7800.0 - 5900.0 * amount,
+            bass = self._stream_lowpass(values, 185.0, state, "shakal_bass")
+            bass_gain = 1.0 + 5.5 * amount
+            boosted = [dry + low * (bass_gain - 1.0)
+                       for dry, low in zip(values, bass)]
+            filtered = self._stream_lowpass(boosted, 7800.0 - 5900.0 * amount,
                                             state, "shakal_low")
             hold_every = max(1, int(round(1.0 + 8.0 * amount)))
             step = 24.0 + 1900.0 * amount * amount
