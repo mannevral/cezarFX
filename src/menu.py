@@ -77,17 +77,6 @@ class FxMenu:
     def _toggle_multi(self):
         self.multi = not self.multi
 
-    def _show_chain_page(self):
-        page = self.options.makeSwipeback() if self.levels is None else self.levels
-        self.levels = page
-        page.getLinearLayout().removeAllViews()
-        page.add(_icon("ic_ab_back"), "Цепочка эффектов", R(lambda: self._swipe().closeForeground()))
-        page.addGap()
-        page.add(0, "Режим: " + ("МНОЖЕСТВЕННЫЙ ВЫБОР" if self.multi else "ОДИН ЭФФЕКТ"),
-                 R(self._toggle_multi))
-        page.add(0, "Применить цепочку (%d)" % len(self.chain), R(self._apply_chain))
-        page.add(0, "Очистить цепочку", R(self._clear_chain))
-
     def _category(self, category):
         page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(LIST_HEIGHT_DP))
         page.add(_icon("ic_ab_back"), category.title, R(lambda: self._swipe().closeForeground()))
@@ -119,7 +108,6 @@ class FxMenu:
             self.levels.addChecked(selected, title, R(callback))
             if self.multi and selected:
                 self.levels.add(0, "−", R(lambda key=effect_id: self._bump(key, -1)))
-                self.levels.add(0, "Количество: %d" % repeat, R(lambda: None))
                 self.levels.add(0, "+", R(lambda key=effect_id: self._bump(key, 1)))
         if self.multi:
             self.levels.addGap()
