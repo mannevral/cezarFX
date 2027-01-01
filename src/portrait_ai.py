@@ -92,38 +92,25 @@ def _invoke_noarg(target, name):
 
 
 def _build_options():
-    """Support ML Kit builds with bitmap, mask, or both output APIs."""
+    """Enable exactly one ML Kit output mode.
+
+    Requesting bitmap, confidence mask and per-subject bitmaps together can
+    activate multiple native processing paths in the Play-services module.
+    Prefer the foreground bitmap and use the confidence mask only as a
+    compatibility fallback when the bitmap API is absent.
+    """
     builder = SubjectSegmenterOptions.Builder()
-    enabled = []
     failures = []
     for name in ("enableForegroundBitmap", "enableForegroundConfidenceMask"):
         try:
             _invoke_noarg(builder, name)
-            enabled.append(name)
+            return _invoke_noarg(builder, "build")
         except Exception as error:
             failures.append(name + ": " + str(error))
-
-    # Some bundled ML Kit revisions expose only per-subject output. Request
-    # subject bitmaps as a second, independent way to build the foreground.
-    try:
-        SubjectResultOptions = jclass(
-            "com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions$SubjectResultOptions"
-        )
-        subject_builder = SubjectResultOptions.Builder()
-        _invoke_noarg(subject_builder, "enableSubjectBitmap")
-        subject_options = _invoke_noarg(subject_builder, "build")
-        _invoke(builder, "enableMultipleSubjects", subject_options)
-        enabled.append("enableMultipleSubjects(enableSubjectBitmap)")
-    except Exception as error:
-        failures.append("enableMultipleSubjects: " + str(error))
-
-    if not enabled:
-        raise RuntimeError(
-            "ML Kit SubjectSegmenterOptions не поддерживает вывод foreground bitmap/mask. "
-            + "; ".join(failures)
-        )
-    return _invoke_noarg(builder, "build")
-
+    raise RuntimeError(
+        "ML Kit SubjectSegmenterOptions не поддерживает безопасный вывод foreground bitmap/mask. "
+        + "; ".join(failures)
+    )
 
 def _client():
     global _segmenter
