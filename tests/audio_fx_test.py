@@ -60,6 +60,16 @@ class AudioFxTest(unittest.TestCase):
         self.assertNotEqual(source, output)
         self.assertEqual(6400, processor.total_frames)
 
+    def test_live_voice_processor_buffers_pitch_windows_without_changing_length(self):
+        source = self.tone(seconds=0.4, rate=16000)
+        processor = audio_fx.AudioStreamProcessor(
+            [("voice_feminine", 1)], 16000, 1, realtime=True, voice_buffering=True)
+        chunks = [source[i:i + 1024] for i in range(0, len(source), 1024)]
+        output = b"".join(processor.process_pcm(chunk) for chunk in chunks)
+        self.assertEqual(len(source), len(output))
+        self.assertTrue(any(output))
+        self.assertGreater(processor.total_frames, 0)
+
     def test_stream_processor_voice_chain(self):
         source = self.tone(seconds=0.3, rate=16000)
         processor = audio_fx.AudioStreamProcessor(
