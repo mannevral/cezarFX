@@ -2,7 +2,7 @@
 
 from java import jclass
 
-from android_utils import R
+from android_utils import R, run_on_ui_thread
 from hook_utils import get_private_field
 
 import filters
@@ -29,7 +29,7 @@ class FxMenu:
     def __init__(self, container, anchor, active_effect, on_pick, is_video=False,
                  active_chain=None, on_pick_chain=None,
                  active_audio_chain=None, on_pick_audio_chain=None,
-                 max_chain_steps=None):
+                 max_chain_steps=None, multi=False, on_toggle_multi=None):
         self.on_pick = on_pick
         self.on_pick_chain = on_pick_chain
         self.on_pick_audio_chain = on_pick_audio_chain
@@ -41,7 +41,8 @@ class FxMenu:
         self.is_video = bool(is_video)
         self.max_chain_steps = int(max_chain_steps if max_chain_steps is not None
                                    else (4 if self.is_video else 999))
-        self.multi = False
+        self.multi = bool(multi)
+        self.on_toggle_multi = on_toggle_multi
         self.chain = []
         for effect_id, repeat in (active_chain or ()):
             if effect_id not in [step[0] for step in self.chain]:
@@ -52,7 +53,7 @@ class FxMenu:
         self.options.addChecked(active_effect is None and not self.chain, "ORIGINAL",
                                 R(lambda: self._pick(None)))
         self.options.addGap()
-        self.options.add(0, "Выбрать несколько эффектов",
+        self.options.add(0, "Выключить мультивыбор" if self.multi else "Выбрать несколько эффектов",
                          R(self._toggle_multi))
         if self.is_video:
             self.options.addGap()
@@ -87,7 +88,12 @@ class FxMenu:
         return get_private_field(self.options, "lastLayout").getSwipeBack()
 
     def _toggle_multi(self):
+        # ItemOptions dismisses after a root-row action; reopen with the new state.
         self.multi = not self.multi
+        enabled = self.multi
+        self.options.dismiss()
+        if self.on_toggle_multi is not None:
+            run_on_ui_thread(lambda: self.on_toggle_multi(enabled), 80)
 
     def _category(self, category):
         page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(LIST_HEIGHT_DP))
