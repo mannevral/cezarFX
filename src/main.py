@@ -64,7 +64,7 @@ class _LiveAudioPcmListener(dynamic_proxy(AudioPcmListener)):
             if chain != self.chain:
                 self.chain = chain
                 self.processor = (self.plugin.audio_fx.AudioStreamProcessor(
-                    chain, self.sample_rate, self.channels, realtime=True)
+                    chain, self.sample_rate, self.channels, realtime=True, voice_buffering=True)
                     if chain and self.sample_rate >= 8000 and self.channels in (1, 2) else None)
             if self.processor is None or buffer is None:
                 return
