@@ -43,12 +43,35 @@ class _Failure(dynamic_proxy(OnFailureListener)):
         self.latch.countDown()
 
 
+def _invoke_noarg(target, name):
+    """Call a Java no-argument method through reflection, not bridge attributes."""
+    method = target.getClass().getMethod(name)
+    return method.invoke(target)
+
+
+def _build_options():
+    """Support ML Kit builds with bitmap, mask, or both output APIs."""
+    builder = SubjectSegmenterOptions.Builder()
+    enabled = []
+    failures = []
+    for name in ("enableForegroundBitmap", "enableForegroundConfidenceMask"):
+        try:
+            _invoke_noarg(builder, name)
+            enabled.append(name)
+        except Exception as error:
+            failures.append(name + ": " + str(error))
+    if not enabled:
+        raise RuntimeError(
+            "ML Kit SubjectSegmenterOptions не поддерживает вывод foreground bitmap/mask. "
+            + "; ".join(failures)
+        )
+    return _invoke_noarg(builder, "build")
+
+
 def _client():
     global _segmenter
     if _segmenter is None:
-        # This bundled ML Kit version exposes foreground bitmap output only.
-        # enableForegroundConfidenceMask() is absent and crashes on Builder.
-        options = SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
+        options = _build_options()
         _segmenter = SubjectSegmentation.getClient(options)
     return _segmenter
 
@@ -65,8 +88,11 @@ def _result_bitmap(value, width, height):
         pass
 
     # Fallback: create an alpha bitmap from ML Kit's confidence mask.
-    method = result_class.getMethod("getForegroundConfidenceMask")
-    confidence = method.invoke(value)
+    try:
+        method = result_class.getMethod("getForegroundConfidenceMask")
+        confidence = method.invoke(value)
+    except Exception as error:
+        raise RuntimeError("ML Kit не предоставляет foreground bitmap или confidence mask: " + str(error))
     if confidence is None:
         raise RuntimeError("ML Kit не вернул foreground bitmap или confidence mask")
     pixels = jarray(jint)(width * height)
