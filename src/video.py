@@ -61,34 +61,143 @@ def _code_table():
 
 EFFECT_BY_CODE = _code_table()
 CODE_BY_EFFECT = {effect: code for code, effect in EFFECT_BY_CODE.items()}
+VIDEO_EFFECT_IDS = tuple(EFFECT_BY_CODE[code] for code in sorted(EFFECT_BY_CODE))
+VIDEO_EFFECT_INDEX = {effect: index + 1 for index, effect in enumerate(VIDEO_EFFECT_IDS)}
+CHAIN_BASE = 7000000
+MAX_CHAIN_STEPS = 2
 
 
-# ---- the photo's edit state ----
+def encode_video_chain(chain):
+    steps = tuple((str(effect), max(1, min(12, int(repeat)))) for effect, repeat in chain)
+    if not steps:
+        return None
+    if len(steps) > MAX_CHAIN_STEPS:
+        raise ValueError("видео поддерживает цепочку максимум из двух эффектов")
+    if len(steps) == 1 and steps[0][1] == 1:
+        return CODE_BY_EFFECT[steps[0][0]]
+    first, first_repeat = steps[0]
+    second, second_repeat = steps[1] if len(steps) == 2 else (None, 1)
+    first_index = VIDEO_EFFECT_INDEX[first]
+    second_index = VIDEO_EFFECT_INDEX[second] if second is not None else 0
+    payload = (first_index << 15) | ((first_repeat - 1) << 11) | (second_index << 4)
+    if second is not None:
+        payload |= second_repeat - 1
+    return CHAIN_BASE + payload
+
+
+def decode_video_chain(value):
+    code = int(value)
+    single = EFFECT_BY_CODE.get(code)
+    if single is not None:
+        return ((single, 1),)
+    payload = code - CHAIN_BASE
+    if payload < 0:
+        return ()
+    first_index = (payload >> 15) & 0x7f
+    first_repeat = ((payload >> 11) & 0x0f) + 1
+    second_index = (payload >> 4) & 0x7f
+    second_repeat = (payload & 0x0f) + 1
+    if first_index < 1 or first_index > len(VIDEO_EFFECT_IDS):
+        return ()
+    result = [(VIDEO_EFFECT_IDS[first_index - 1], first_repeat)]
+    if second_index:
+        if second_index > len(VIDEO_EFFECT_IDS):
+            return ()
+        result.append((VIDEO_EFFECT_IDS[second_index - 1], second_repeat))
+    return tuple(result)
+
+
+import audio_fx
+
+AUDIO_CHAIN_BASE = 1000000
+AUDIO_EFFECT_IDS = tuple(audio_fx.PRESETS)
+AUDIO_EFFECT_INDEX = {effect: index + 1 for index, effect in enumerate(AUDIO_EFFECT_IDS)}
+
+
+def encode_audio_chain(chain):
+    steps = tuple((str(effect), max(1, min(12, int(repeat)))) for effect, repeat in chain)
+    if not steps:
+        return 0.35
+    if len(steps) > 2:
+        raise ValueError("аудиоцепочка поддерживает максимум два эффекта")
+    first, first_repeat = steps[0]
+    second, second_repeat = steps[1] if len(steps) == 2 else (None, 1)
+    payload = (AUDIO_EFFECT_INDEX[first] << 13) | ((first_repeat - 1) << 9)
+    if second is not None:
+        payload |= (AUDIO_EFFECT_INDEX[second] << 4) | (second_repeat - 1)
+    return float(AUDIO_CHAIN_BASE + payload)
+
+
+def decode_audio_chain(value):
+    code = int(value)
+    payload = code - AUDIO_CHAIN_BASE
+    if payload < 0:
+        return ()
+    first_index = (payload >> 13) & 0x1f
+    first_repeat = ((payload >> 9) & 0x0f) + 1
+    second_index = (payload >> 4) & 0x1f
+    second_repeat = (payload & 0x0f) + 1
+    if first_index < 1 or first_index > len(AUDIO_EFFECT_IDS):
+        return ()
+    result = [(AUDIO_EFFECT_IDS[first_index - 1], first_repeat)]
+    if second_index:
+        if second_index > len(AUDIO_EFFECT_IDS):
+            return ()
+        result.append((AUDIO_EFFECT_IDS[second_index - 1], second_repeat))
+    return tuple(result)
+
+
+def chain_of(state):
+    return decode_video_chain(state.blurAngle) if state is not None else ()
+
 
 def effect_of(state):
-    if state is None:
-        return None
-    return EFFECT_BY_CODE.get(int(state.blurAngle))
+    chain = chain_of(state)
+    return chain[-1][0] if chain else None
 
 
-def with_effect(state, effect_id):
-    """A copy of the "adjust" state carrying the effect; None if nothing is left to do."""
+def audio_chain_of(state):
+    if state is None or int(state.blurType) != 0:
+        return ()
+    return decode_audio_chain(state.blurExcludeSize)
+
+
+def _copy_state(state):
     copy = SavedFilterState()
     if state is not None:
         for name in _VALUES + _OTHER:
             setattr(copy, name, getattr(state, name))
     else:
-        # the defaults the "adjust" tool itself starts with
         copy.blurExcludeSize = 0.35
         copy.blurExcludePoint = PointF(0.5, 0.5)
         copy.blurExcludeBlurSize = 0.15
-    if effect_id is not None:
-        copy.blurAngle = float(CODE_BY_EFFECT[effect_id])
+    return copy
+
+
+def with_chain(state, chain):
+    copy = _copy_state(state)
+    if chain:
+        copy.blurAngle = float(encode_video_chain(chain))
         return copy
-    if effect_of(copy) is not None:
+    if chain_of(copy):
         copy.blurAngle = math.pi / 2
     untouched = all(not getattr(copy, name) for name in _VALUES)
     if untouched and copy.curvesToolValue.shouldBeSkipped():
+        return None
+    return copy
+
+
+def with_effect(state, effect_id):
+    return with_chain(state, ((effect_id, 1),) if effect_id is not None else ())
+
+
+def with_audio_chain(state, chain):
+    copy = _copy_state(state)
+    if int(copy.blurType) != 0 and chain:
+        raise ValueError("сначала отключите штатное размытие: его настройки заняты")
+    copy.blurExcludeSize = encode_audio_chain(chain)
+    untouched = all(not getattr(copy, name) for name in _VALUES)
+    if untouched and copy.curvesToolValue.shouldBeSkipped() and not chain_of(copy) and not chain:
         return None
     return copy
 
@@ -172,8 +281,8 @@ class GlBackend:
 
     # ---- one frame ----
 
-    def apply(self, effect_id, texture, width, height):
-        """Replaces the content of texture with the processed picture."""
+    def apply(self, chain, texture, width, height):
+        """Render an ordered effect chain into the app-owned video texture."""
         viewport = _get(GLES20.GL_VIEWPORT)
         framebuffer = _get(GLES20.GL_FRAMEBUFFER_BINDING)[0]
         program = _get(GLES20.GL_CURRENT_PROGRAM)[0]
@@ -186,12 +295,12 @@ class GlBackend:
         try:
             GLES20.glDisable(GLES20.GL_BLEND)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
-            if effect_id != self.effect:
+            if tuple(chain) != self.effect:
                 self._trim()
-                self.effect = effect_id
+                self.effect = tuple(chain)
             self.frame += 1
             source = _Texture(texture, width, height, owned=False)
-            output = effects.run(effect_id, self, source)
+            output = effects.run_chain(chain, self, source)
             try:
                 self._pass(shaders.COPY, [output], {}, source)
             finally:
@@ -315,22 +424,22 @@ class FrameHook:
     def after_blur_pass(self, param):
         if not self.active:
             return
-        effect_id = None
+        chain = ()
         try:
             filter_shaders = param.thisObject
             delegate = get_private_field(filter_shaders, "delegate")
             if delegate is None:
                 return
-            effect_id = EFFECT_BY_CODE.get(int(cast(ShadersDelegate, delegate).getBlurAngle()))
-            if effect_id is None or not get_private_field(filter_shaders, "isVideo"):
+            chain = decode_video_chain(cast(ShadersDelegate, delegate).getBlurAngle())
+            if not chain or not get_private_field(filter_shaders, "isVideo"):
                 return
             texture = filter_shaders.getRenderTexture(0 if param.getResult() else 1)
             self._renderer(filter_shaders).apply(
-                effect_id, texture, filter_shaders.getRenderBufferWidth(),
+                chain, texture, filter_shaders.getRenderBufferWidth(),
                 filter_shaders.getRenderBufferHeight())
         except BaseException as error:      # the app's frame must never fail because of us
-            if effect_id not in self.failed:
-                self.failed.add(effect_id)
+            if chain not in self.failed:
+                self.failed.add(chain)
                 self.log(traceback.format_exc())
                 text = str(error)
                 run_on_ui_thread(lambda: self.report(text))
