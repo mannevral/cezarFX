@@ -45,106 +45,29 @@ _OTHER = ("curvesToolValue", "blurExcludeSize", "blurExcludePoint", "blurExclude
           "blurAngle")
 
 
-def _code_table():
-    table = {}
-    for profile in filters.all_profiles():
-        if profile.id in filters.PHOTO_ONLY:
-            continue
-        for intensity in filters.INTENSITIES:
-            effect_id = filters.effect_id(profile.id, intensity.key)
-            code = CODE_BASE + zlib.crc32(effect_id.encode()) % 1000000
-            if code in table:
-                raise ValueError("code collision: %s / %s" % (effect_id, table[code]))
-            table[code] = effect_id
-    return table
+import audio_fx
+import media_chain
 
-
-EFFECT_BY_CODE = _code_table()
-CODE_BY_EFFECT = {effect: code for code, effect in EFFECT_BY_CODE.items()}
-VIDEO_EFFECT_IDS = tuple(EFFECT_BY_CODE[code] for code in sorted(EFFECT_BY_CODE))
-VIDEO_EFFECT_INDEX = {effect: index + 1 for index, effect in enumerate(VIDEO_EFFECT_IDS)}
-CHAIN_BASE = 7000000
-MAX_CHAIN_STEPS = 2
+EFFECT_BY_CODE = media_chain.EFFECT_BY_CODE
+CODE_BY_EFFECT = media_chain.CODE_BY_EFFECT
+VIDEO_EFFECT_IDS = media_chain.VIDEO_EFFECT_IDS
+MAX_CHAIN_STEPS = media_chain.MAX_CHAIN_STEPS
 
 
 def encode_video_chain(chain):
-    steps = tuple((str(effect), max(1, min(12, int(repeat)))) for effect, repeat in chain)
-    if not steps:
-        return None
-    if len(steps) > MAX_CHAIN_STEPS:
-        raise ValueError("видео поддерживает цепочку максимум из двух эффектов")
-    if len(steps) == 1 and steps[0][1] == 1:
-        return CODE_BY_EFFECT[steps[0][0]]
-    first, first_repeat = steps[0]
-    second, second_repeat = steps[1] if len(steps) == 2 else (None, 1)
-    first_index = VIDEO_EFFECT_INDEX[first]
-    second_index = VIDEO_EFFECT_INDEX[second] if second is not None else 0
-    payload = (first_index << 15) | ((first_repeat - 1) << 11) | (second_index << 4)
-    if second is not None:
-        payload |= second_repeat - 1
-    return CHAIN_BASE + payload
+    return media_chain.encode_video_chain(chain)
 
 
 def decode_video_chain(value):
-    code = int(value)
-    single = EFFECT_BY_CODE.get(code)
-    if single is not None:
-        return ((single, 1),)
-    payload = code - CHAIN_BASE
-    if payload < 0:
-        return ()
-    first_index = (payload >> 15) & 0x7f
-    first_repeat = ((payload >> 11) & 0x0f) + 1
-    second_index = (payload >> 4) & 0x7f
-    second_repeat = (payload & 0x0f) + 1
-    if first_index < 1 or first_index > len(VIDEO_EFFECT_IDS):
-        return ()
-    result = [(VIDEO_EFFECT_IDS[first_index - 1], first_repeat)]
-    if second_index:
-        if second_index > len(VIDEO_EFFECT_IDS):
-            return ()
-        result.append((VIDEO_EFFECT_IDS[second_index - 1], second_repeat))
-    return tuple(result)
-
-
-import audio_fx
-
-AUDIO_CHAIN_BASE = 1000000
-AUDIO_EFFECT_IDS = tuple(audio_fx.PRESETS)
-AUDIO_EFFECT_INDEX = {effect: index + 1 for index, effect in enumerate(AUDIO_EFFECT_IDS)}
+    return media_chain.decode_video_chain(value)
 
 
 def encode_audio_chain(chain):
-    steps = tuple((str(effect), max(1, min(12, int(repeat)))) for effect, repeat in chain)
-    if not steps:
-        return 0.35
-    if len(steps) > 2:
-        raise ValueError("аудиоцепочка поддерживает максимум два эффекта")
-    first, first_repeat = steps[0]
-    second, second_repeat = steps[1] if len(steps) == 2 else (None, 1)
-    payload = (AUDIO_EFFECT_INDEX[first] << 13) | ((first_repeat - 1) << 9)
-    if second is not None:
-        payload |= (AUDIO_EFFECT_INDEX[second] << 4) | (second_repeat - 1)
-    return float(AUDIO_CHAIN_BASE + payload)
+    return media_chain.encode_audio_chain(chain)
 
 
 def decode_audio_chain(value):
-    code = int(value)
-    payload = code - AUDIO_CHAIN_BASE
-    if payload < 0:
-        return ()
-    first_index = (payload >> 13) & 0x1f
-    first_repeat = ((payload >> 9) & 0x0f) + 1
-    second_index = (payload >> 4) & 0x1f
-    second_repeat = (payload & 0x0f) + 1
-    if first_index < 1 or first_index > len(AUDIO_EFFECT_IDS):
-        return ()
-    result = [(AUDIO_EFFECT_IDS[first_index - 1], first_repeat)]
-    if second_index:
-        if second_index > len(AUDIO_EFFECT_IDS):
-            return ()
-        result.append((AUDIO_EFFECT_IDS[second_index - 1], second_repeat))
-    return tuple(result)
+    return media_chain.decode_audio_chain(value)
 
 
 def chain_of(state):
