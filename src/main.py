@@ -57,6 +57,8 @@ class _LiveAudioPcmListener(dynamic_proxy(AudioPcmListener)):
         self.encoding = int(encoding)
         self.chain = ()
         self.processor = None
+        self.plugin.log("Live Audio FX PCM: %d Hz, %d ch, encoding %d" %
+                        (self.sample_rate, self.channels, self.encoding))
 
     def onPcm(self, buffer):
         try:
