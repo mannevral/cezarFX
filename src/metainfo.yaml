@@ -1,8 +1,8 @@
 id: cezar_image_fx
 name: "ČEZAR FX"
-description: "Фото- и видеоэффекты, live Audio FX и AI Portrait на базе ML Kit. Всё локально на устройстве."
+description: "Фото- и видеоэффекты, два Audio FX с градациями и AI Portrait. Всё локально на устройстве."
 author: ČEZAR
-version: "2.6.3"
+version: "2.6.4"
 permissions:
   - ui
   - hooks
