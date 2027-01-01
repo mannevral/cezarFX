@@ -252,6 +252,7 @@ class AudioStreamProcessor:
         self.sample_rate = int(sample_rate)
         self.channels = int(channels)
         self.seed = int(seed)
+        self.input_gain = 1.0
         self.total_frames = 0
         self.history = b""
         self.history_frames = min(self.sample_rate // 2, 22050)
@@ -263,6 +264,9 @@ class AudioStreamProcessor:
         if len(pcm) % frame_bytes:
             raise ValueError("PCM chunk ends in a partial audio frame")
         frames = len(pcm) // frame_bytes
+        if self.input_gain != 1.0:
+            samples = struct.unpack("<%dh" % (len(pcm) // 2), pcm)
+            pcm = _encode([sample * self.input_gain for sample in samples])
         combined = self.history + pcm
         history_frames = len(self.history) // frame_bytes
         history_start = max(0, self.total_frames - history_frames)
