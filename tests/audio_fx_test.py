@@ -33,6 +33,23 @@ class AudioFxTest(unittest.TestCase):
         output = audio_fx.apply_effect(source, 16000, 2, "radio")
         self.assertEqual(len(source), len(output))
 
+    def test_stream_processor_keeps_chunk_sizes_and_history(self):
+        source = self.tone(seconds=0.8, rate=16000)
+        processor = audio_fx.AudioStreamProcessor([("echo", 1)], 16000, 1)
+        chunks = [source[i:i + 2048] for i in range(0, len(source), 2048)]
+        output = b"".join(processor.process_pcm(chunk) for chunk in chunks)
+        self.assertEqual(len(source), len(output))
+        self.assertGreater(processor.total_frames, 0)
+        self.assertTrue(processor.history)
+
+    def test_stream_processor_voice_chain(self):
+        source = self.tone(seconds=0.3, rate=16000)
+        processor = audio_fx.AudioStreamProcessor(
+            [("voice_feminine", 1), ("radio", 1)], 16000, 1)
+        chunks = [source[i:i + 1024] for i in range(0, len(source), 1024)]
+        output = b"".join(processor.process_pcm(chunk) for chunk in chunks)
+        self.assertEqual(len(source), len(output))
+
     def test_invalid_pcm_rejected(self):
         with self.assertRaises(ValueError):
             audio_fx.apply_effect(b"\x00", 16000, 1, "telephone")
