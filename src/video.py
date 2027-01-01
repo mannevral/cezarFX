@@ -133,8 +133,10 @@ def with_effect(state, effect_id):
 
 def with_audio_chain(state, chain):
     copy = _copy_state(state)
-    if int(copy.blurType) != 0 and chain:
-        raise ValueError("сначала отключите штатное размытие: его настройки заняты")
+    if int(copy.blurType) != 0:
+        if chain:
+            raise ValueError("сначала отключите штатное размытие: его настройки заняты")
+        return copy
     encoded, point_x, point_y = encode_audio_chain(chain)
     copy.blurExcludeSize = encoded
     copy.blurExcludePoint.set(point_x, point_y)
