@@ -22,4 +22,4 @@ jobs:
         env:
           PYTHONPATH: ../src
         run: |
-          python -m unittest audio_fx_test effect_chain_test media_chain_test -v
+          python -m unittest audio_fx_test effect_chain_test media_chain_test portrait_test -v
