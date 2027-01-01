@@ -164,14 +164,14 @@ def apply_effect(pcm, sample_rate, channels, effect_id, intensity=1.0,
                  repeat=1, seed=19):
     """Apply one named effect repeatedly to PCM16; return PCM16 bytes.
 
-    intensity is clamped to 0..1. repeat is 1..8. Effects are deterministic.
+    intensity is clamped to 0..1. repeat is 1..12. Effects are deterministic.
     """
     if sample_rate < 8000 or sample_rate > 192000:
         raise ValueError("unsupported sample rate")
     if effect_id not in PRESETS:
         raise ValueError("unknown audio effect: " + str(effect_id))
     amount = max(0.0, min(1.0, float(intensity)))
-    repeat = max(1, min(8, int(repeat)))
+    repeat = max(1, min(12, int(repeat)))
     source = _decode(pcm, channels)
     original_peak = max([abs(x) for x in source] or [1])
 
