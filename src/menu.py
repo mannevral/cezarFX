@@ -301,6 +301,7 @@ class FxMenu:
         page = self.audio_page
         page.add(_icon("ic_ab_back"), "Audio FX", R(lambda: self._swipe().closeForeground()))
         page.addGap()
+        # Keep the availability hint directly above the only Audio FX preset.
         TextView = jclass("android.widget.TextView")
         Typeface = jclass("android.graphics.Typeface")
         LayoutParams = jclass("android.widget.LinearLayout$LayoutParams")
