@@ -435,3 +435,21 @@ void main() {
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
 """
+
+
+# Approximate portrait mask for Portrait Lite. The central ellipse is kept sharp;
+# the rest receives a continuously adjustable Gaussian blur.
+PORTRAIT = _HEAD + """
+uniform sampler2D uGlow;
+uniform vec4 uFocus;   /* center x/y, ellipse radii x/y */
+uniform vec2 uFeather; /* edge softness, blur strength */
+void main() {
+    vec3 sharp = texture2D(uImage, vUv).rgb;
+    vec3 soft = texture2D(uGlow, vUv).rgb;
+    vec2 p = (vUv - uFocus.xy) / max(uFocus.zw, vec2(0.001));
+    float distanceFromFocus = length(p);
+    float keep = 1.0 - smoothstep(1.0 - uFeather.x, 1.0 + uFeather.x, distanceFromFocus);
+    float blur = (1.0 - keep) * clamp(uFeather.y, 0.0, 1.0);
+    gl_FragColor = vec4(mix(sharp, soft, blur), 1.0);
+}
+"""
