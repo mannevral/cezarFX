@@ -3,6 +3,7 @@
 The model is downloaded by Google Play services on first use and runs locally.
 """
 import threading
+import time
 
 from java import dynamic_proxy, jclass
 
@@ -54,20 +55,26 @@ def segment(source, timeout_seconds=90):
         raise ValueError("нет изображения для AI Portrait")
     with _lock:
         client = _client()
-        latch = CountDownLatch(1)
-        result = [None]
-        error = [None]
-        task = client.process(InputImage.fromBitmap(source, 0))
-        task.addOnSuccessListener(_Success(result, latch))
-        task.addOnFailureListener(_Failure(error, latch))
-        if not getattr(latch, "await")(int(timeout_seconds), TimeUnit.SECONDS):
-            raise RuntimeError("AI Portrait: сегментация не успела завершиться")
-        if error[0] is not None:
-            message = str(error[0])
-            if "optional module" in message.lower() or "download" in message.lower():
-                raise RuntimeError("AI Portrait: модель ML Kit загружается. Подождите и попробуйте ещё раз")
-            raise RuntimeError("AI Portrait: " + message)
-        bitmap = result[0].getForegroundBitmap() if result[0] is not None else None
-        if bitmap is None:
-            raise RuntimeError("AI Portrait: ML Kit не вернул маску объекта")
-        return bitmap
+        input_image = InputImage.fromBitmap(source, 0)
+        last_error = None
+        for attempt in range(16):
+            latch = CountDownLatch(1)
+            result = [None]
+            error = [None]
+            task = client.process(input_image)
+            task.addOnSuccessListener(_Success(result, latch))
+            task.addOnFailureListener(_Failure(error, latch))
+            if not getattr(latch, "await")(int(timeout_seconds), TimeUnit.SECONDS):
+                raise RuntimeError("AI Portrait: сегментация не успела завершиться")
+            if error[0] is not None:
+                last_error = str(error[0])
+                lowered = last_error.lower()
+                if ("optional module" in lowered or "download" in lowered) and attempt < 15:
+                    time.sleep(2.0)
+                    continue
+                raise RuntimeError("AI Portrait: " + last_error)
+            bitmap = result[0].getForegroundBitmap() if result[0] is not None else None
+            if bitmap is None:
+                raise RuntimeError("AI Portrait: ML Kit не вернул маску объекта")
+            return bitmap
+        raise RuntimeError("AI Portrait: модель ML Kit не загрузилась: " + str(last_error))
