@@ -351,7 +351,7 @@ class CezarImageFx(BasePlugin):
                 sample_rate = int(get_private_field(recorder, "sampleRate"))
                 channels = int(get_private_field(recorder, "channelCount"))
                 processor = self.audio_fx.AudioStreamProcessor(
-                    pending["chain"], sample_rate, channels)
+                    pending["chain"], sample_rate, channels, realtime=True)
                 processor.input_gain = pending["gain"]
                 self.audio_sessions[identity] = processor
                 self.log("Audio FX PCM active: %s @ %d Hz / %d ch" %
