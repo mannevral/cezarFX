@@ -2,7 +2,7 @@
 
 from java import dynamic_proxy, jclass
 
-from android_utils import R, run_on_ui_thread
+from android_utils import R
 from hook_utils import get_private_field
 
 import filters
@@ -94,7 +94,7 @@ class FxMenu:
         self.options.addChecked(active_effect is None and not self.chain, "ORIGINAL",
                                 R(lambda: self._pick(None)))
         self.options.addGap()
-        self.options.add(0, "Выключить мультивыбор" if self.multi else "Выбрать несколько эффектов",
+        self.options.add(0, "Мультивыбор: переключить",
                          R(self._toggle_multi))
         if not self.is_video:
             self.options.addGap()
@@ -132,12 +132,11 @@ class FxMenu:
         return get_private_field(self.options, "lastLayout").getSwipeBack()
 
     def _toggle_multi(self):
-        # ItemOptions dismisses after a root-row action; reopen with the new state.
+        # Root popup has dismissWithButtons(False): keep it open so the user can
+        # immediately enter a profile and select multiple effects.
         self.multi = not self.multi
-        enabled = self.multi
-        self.options.dismiss()
         if self.on_toggle_multi is not None:
-            run_on_ui_thread(lambda: self.on_toggle_multi(enabled), 80)
+            self.on_toggle_multi(self.multi)
 
     def _category(self, category):
         page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(LIST_HEIGHT_DP))
@@ -221,9 +220,12 @@ class FxMenu:
             self.on_pick(self.chain[-1][0])
 
     def _portrait_page(self):
-        page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(220))
-        page.setDismissWithButtons(False)
-        self.portrait_page = page
+        if self.portrait_page is None:
+            self.portrait_page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(220))
+            self.portrait_page.setDismissWithButtons(False)
+        else:
+            self.portrait_page.getLinearLayout().removeAllViews()
+        page = self.portrait_page
         page.add(_icon("ic_ab_back"), "Портрет", R(lambda: self._swipe().closeForeground()))
         page.addGap()
         page.addChecked(self.portrait_mode == "lite", "Portrait Lite  ·  BOKEH %.2f" % self.portrait_strength,
