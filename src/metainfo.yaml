@@ -1,0 +1,9 @@
+id: cezar_image_fx
+name: "ČEZAR Image FX"
+description: "Кнопка ČEZAR FX в редакторе фото и видео перед отправкой: 2000s, 2021 VIBE, стили камер и плёнки, апскейл фото (в том числе нейросетью на GPU), три уровня. Всё локально на устройстве."
+author: ČEZAR
+version: "2.3.0"
+permissions:
+  - ui
+  - hooks
+  - files

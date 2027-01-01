@@ -1,0 +1,168 @@
+"""Writes an effect into the stock edit state of a photo (filterPath / imagePath / thumbPath).
+
+These are the fields Telegram's own "adjust" tool fills, so cropping, drawing,
+HD rebuild and sending keep working. The original file is only ever read.
+"""
+
+import os
+import time
+
+from java import jclass
+
+import effects
+import filters
+from android_backend import AndroidBackend, load_upright, save_jpeg
+
+AndroidUtilities = jclass("org.telegram.messenger.AndroidUtilities")
+FileLoader = jclass("org.telegram.messenger.FileLoader")
+
+MAX_SIDE = 2560
+THUMB_SIDE = 512
+KEEP_SECONDS = 3 * 24 * 3600
+
+
+def work_dir():
+    path = os.path.join(str(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE).getAbsolutePath()), "cezarfx")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def new_path(tag):
+    return os.path.join(work_dir(), "%s_%d.jpg" % (tag, time.time_ns()))
+
+
+def delete(path):
+    if path:
+        try:
+            os.remove(str(path))
+        except OSError:
+            pass
+
+
+def cleanup():
+    folder = work_dir()
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        try:
+            if time.time() - os.path.getmtime(path) > KEEP_SECONDS:
+                os.remove(path)
+        except OSError:
+            pass
+
+
+def key_of(entry):
+    return int(entry.imageId), str(entry.path)
+
+
+class Record:
+    """What the photo looked like before the first effect, to switch or remove it."""
+
+    def __init__(self, entry):
+        self.base = None            # copy of an "adjust" result that existed before
+        self.saved_state = entry.savedFilterState
+        self.was_filtered = bool(entry.isFiltered)
+        self.effect = None
+        self.master = None          # private copy of the effect output
+        self.hd_before = None       # HD choice replaced by the upscale, to give it back
+        if entry.filterPath is not None:
+            self.base = new_path("base")
+            with open(str(entry.filterPath), "rb") as src, open(self.base, "wb") as dst:
+                dst.write(src.read())
+
+
+class Result:
+    def __init__(self):
+        self.filter_path = None
+        self.image_path = None
+        self.thumb_path = None
+        self.master = None
+        self.preview = None         # upright bitmap for the editor screen
+        self.sizes = None           # upscalers only: (width, height, new width, new height)
+        self.seconds = None         # neural upscale only: how long it took
+
+
+def _load(path, max_side=MAX_SIDE):
+    orientation = AndroidUtilities.getImageOrientation(path)
+    return load_upright(path, int(orientation.first), int(orientation.second), max_side)
+
+
+def _build_outputs(clone, result, high_quality):
+    """imagePath through the app's own method (crop + drawing), then the thumbnail."""
+    clone.imagePath = None
+    clone.rebuildPhoto(high_quality)
+    if clone.imagePath is None or not os.path.isfile(str(clone.imagePath)):
+        raise RuntimeError("редактор не создал файл для отправки")
+    result.image_path = str(clone.imagePath)
+    thumb = _load(result.image_path, THUMB_SIDE)
+    result.thumb_path = new_path("thumb")
+    save_jpeg(thumb, result.thumb_path, 85)
+    thumb.recycle()
+
+
+def render(clone, record, effect_id, high_quality, progress=None):
+    """Worker thread. clone is a private PhotoEntry.clone(); the live entry is not touched."""
+    result = Result()
+    backend = AndroidBackend(progress)
+    source = output = None
+    try:
+        source = _load(record.base or str(clone.path))
+        started = time.time()
+        output = effects.run(effect_id, backend, source)
+        name = effect_id.split(":")[0]
+        if name == "neural":
+            result.seconds = time.time() - started
+        if name in filters.PHOTO_ONLY:
+            result.sizes = (source.getWidth(), source.getHeight(),
+                            output.getWidth(), output.getHeight())
+        source.recycle()
+        result.master = new_path("master")
+        save_jpeg(output, result.master, 95)
+        result.filter_path = new_path("filter")
+        save_jpeg(output, result.filter_path, 95)
+        result.preview, output = output, None
+        clone.filterPath = result.filter_path
+        _build_outputs(clone, result, high_quality)
+        return result
+    except BaseException:
+        for path in (result.master, result.filter_path, result.image_path, result.thumb_path):
+            delete(path)
+        raise
+    finally:
+        backend.close()
+        for bitmap in (source, output):
+            if bitmap is not None and not bitmap.isRecycled():
+                bitmap.recycle()
+
+
+def render_removal(clone, record, high_quality):
+    """Worker thread: outputs for the photo without any effect."""
+    result = Result()
+    if record.base is not None:
+        result.filter_path = new_path("filter")
+        with open(record.base, "rb") as src, open(result.filter_path, "wb") as dst:
+            dst.write(src.read())
+    clone.filterPath = result.filter_path
+    crop_or_paint = clone.cropState is not None or clone.fullPaintPath is not None
+    if result.filter_path is not None or crop_or_paint:
+        _build_outputs(clone, result, high_quality)
+    result.preview = _load(result.filter_path or str(clone.path))
+    return result
+
+
+def commit(entry, record, result, removing):
+    """UI thread: swap the finished files into the live entry."""
+    for old in (entry.filterPath, entry.imagePath, entry.thumbPath):
+        if old is not None and str(old) != str(entry.path):
+            delete(old)
+    delete(record.master)
+    entry.filterPath = result.filter_path
+    entry.imagePath = result.image_path
+    entry.thumbPath = result.thumb_path
+    record.master = result.master
+    if removing:
+        entry.savedFilterState = record.saved_state
+        entry.isFiltered = record.was_filtered
+        delete(record.base)
+    else:
+        entry.savedFilterState = None
+        entry.isFiltered = True

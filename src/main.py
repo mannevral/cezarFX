@@ -1,0 +1,502 @@
+import threading
+import traceback
+
+from java import jclass, jfloat
+
+from android_utils import OnClickListener, run_on_ui_thread
+from base_plugin import BasePlugin
+from hook_utils import get_private_field, set_private_field
+
+PHOTO_VIEWER = "org.telegram.ui.PhotoViewer"
+EDIT_STATE = "org.telegram.messenger.MediaController$MediaEditState"
+FILTER_SHADERS = "org.telegram.ui.Components.FilterShaders"
+EDIT_MODE_NONE = 0
+EDIT_MODE_FILTER = 2
+SELECT_TYPE_AVATAR = 1
+SELECT_TYPE_STICKER = 11
+BUTTON_TAG = "cezar_image_fx"
+CHANNEL_URL = "https://t.me/cezarurod"
+
+
+def call_private(obj, name, *args):
+    for method in obj.getClass().getDeclaredMethods():
+        if str(method.getName()) == name and len(method.getParameterTypes()) == len(args):
+            method.setAccessible(True)
+            return method.invoke(obj, *args)
+    raise RuntimeError("в этой сборке нет метода " + name)
+
+
+class CezarImageFx(BasePlugin):
+
+    def on_plugin_load(self):
+        # imported here: they resolve Android classes
+        import editor
+        import menu
+        import video
+        self.editor = editor
+        self.menu_module = menu
+        self.video = video
+        self.frames = video.FrameHook(self.log, self._video_failed)
+        self.viewer = None
+        self.records = {}
+        self.buttons = []           # (viewer, button)
+        self.busy = False
+        self.alive = True
+        self.swapped = []
+
+        viewer = jclass(PHOTO_VIEWER)
+        state = jclass(EDIT_STATE)
+        hooks = (
+            (viewer, "setImageIndex", dict(after=self._after_set_index)),
+            (viewer, "switchToEditMode", dict(before=self._before_edit_mode,
+                                              after=self._after_edit_mode)),
+            (state, "reset", dict(before=self._before_reset)),
+            (state, "resetEdit", dict(before=self._before_reset)),
+            (jclass(FILTER_SHADERS), "drawBlurPass", dict(after=self.frames.after_blur_pass)),
+        )
+        for clazz, name, callbacks in hooks:
+            if not self.hook_all_methods(clazz, name, **callbacks):
+                self.log("hook failed: " + name)
+            else:
+                self.log("hooked " + name)
+        try:
+            editor.cleanup()
+        except Exception:
+            self.log(traceback.format_exc())
+
+    def on_plugin_unload(self):
+        self.alive = False
+        self.frames.active = False
+        buttons, self.buttons = self.buttons, []
+
+        def remove():
+            for _viewer, button in buttons:
+                parent = button.getParent()
+                if parent is not None:
+                    parent.removeView(button)
+
+        run_on_ui_thread(remove)
+
+    # ---- settings (Plugins -> ČEZAR Image FX) ----
+
+    def create_settings(self):
+        from ui.settings import Header, Text
+        return [
+            Header("ČEZAR"),
+            Text(text="Канал ČEZAR", subtext="t.me/cezarurod", icon="msg_channel", accent=True,
+                 on_click=lambda *_: self._open_channel()),
+        ]
+
+    def _open_channel(self):
+        try:
+            from client_utils import get_last_fragment
+            fragment = get_last_fragment()
+            context = fragment.getParentActivity() if fragment is not None else None
+            if context is None:
+                context = jclass("org.telegram.messenger.ApplicationLoader").applicationContext
+            # the app's own link opener: a t.me link opens inside Telegram
+            jclass("org.telegram.messenger.browser.Browser").openUrl(context, CHANNEL_URL)
+        except Exception:
+            self.log(traceback.format_exc())
+
+    # ---- hooks ----
+
+    def _after_set_index(self, param):
+        viewer = param.thisObject
+        self.viewer = viewer
+        self._update_button(viewer)
+
+    def _before_edit_mode(self, param):
+        """Re-opening "adjust" reloads the original file; give it the effect output instead."""
+        self.swapped.append(None)
+        if int(param.args[0]) != EDIT_MODE_FILTER:
+            return
+        entry = self._current_entry(param.thisObject)
+        if entry is None or entry.savedFilterState is None:
+            return
+        record = self.records.get(self.editor.key_of(entry))
+        if record is None or record.master is None:
+            return
+        self.swapped[-1] = (entry, entry.path, entry.orientation, entry.invert)
+        entry.path = record.master
+        entry.orientation = 0
+        entry.invert = 0
+
+    def _after_edit_mode(self, param):
+        if int(param.args[0]) == EDIT_MODE_NONE:
+            # "adjust" leaves its own delegate on the video: put the saved one back
+            viewer = param.thisObject
+            run_on_ui_thread(lambda: self._reattach_video(viewer), 450)
+        saved = self.swapped.pop() if self.swapped else None
+        if saved is not None:
+            entry, path, orientation, invert = saved
+            entry.path = path
+            entry.orientation = orientation
+            entry.invert = invert
+
+    def _before_reset(self, param):
+        # the app discards all edits (photo unselected, picker closed)
+        entry = param.thisObject
+        if isinstance(entry, jclass("org.telegram.messenger.MediaController$PhotoEntry")):
+            record = self.records.pop(self.editor.key_of(entry), None)
+            if record is not None and record.hd_before is not None:
+                entry.highQuality = record.hd_before
+
+    # ---- button ----
+
+    def _current_entry(self, viewer):
+        photos = get_private_field(viewer, "imagesArrLocals")
+        index = get_private_field(viewer, "currentIndex")
+        if photos is None or index is None or index < 0 or index >= photos.size():
+            return None
+        entry = photos.get(index)
+        if not isinstance(entry, jclass("org.telegram.messenger.MediaController$PhotoEntry")):
+            return None
+        return entry
+
+    def _is_video(self, entry):
+        return bool(entry.isVideo) and not call_private(entry, "isLivePhoto")
+
+    def _active_effect(self, entry):
+        if self._is_video(entry):
+            return self.video.effect_of(entry.savedFilterState)
+        record = self.records.get(self.editor.key_of(entry))
+        if record is None or entry.filterPath is None:
+            return None
+        return record.effect
+
+    def _label(self):
+        """The two-line "ČEZAR / FX" icon, drawn in white."""
+        AndroidUtilities = jclass("org.telegram.messenger.AndroidUtilities")
+        Bitmap = jclass("android.graphics.Bitmap")
+        Paint = jclass("android.graphics.Paint")
+        dp = AndroidUtilities.dp
+        width, height = dp(40), dp(26)
+        bitmap = Bitmap.createBitmap(width, height, jclass("android.graphics.Bitmap$Config").ARGB_8888)
+        canvas = jclass("android.graphics.Canvas")(bitmap)
+        paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.setColor(-1)
+        paint.setTypeface(AndroidUtilities.bold())
+        paint.setTextAlign(jclass("android.graphics.Paint$Align").CENTER)
+        paint.setTextSize(jfloat(dp(10)))
+        canvas.drawText("ČEZAR", jfloat(width / 2), jfloat(dp(10)), paint)
+        paint.setTextSize(jfloat(dp(13)))
+        canvas.drawText("FX", jfloat(width / 2), jfloat(dp(24)), paint)
+        return bitmap
+
+    def _button_for(self, viewer):
+        layout = get_private_field(viewer, "itemsLayout")
+        if layout is None:
+            return None
+        button = layout.findViewWithTag(BUTTON_TAG)
+        if button is not None:
+            return button
+
+        AndroidUtilities = jclass("org.telegram.messenger.AndroidUtilities")
+        Theme = jclass("org.telegram.ui.ActionBar.Theme")
+        Params = jclass("android.widget.LinearLayout$LayoutParams")
+        dp = AndroidUtilities.dp
+
+        # Must be an ImageView like its neighbours. itemsLayout has its own onMeasure,
+        # so a child with a text baseline (TextView) crashes LinearLayout.onLayout.
+        button = jclass("android.widget.ImageView")(layout.getContext())
+        button.setTag(BUTTON_TAG)
+        button.setScaleType(jclass("android.widget.ImageView$ScaleType").CENTER)
+        button.setImageBitmap(self._label())
+        button.setContentDescription("ČEZAR FX")
+        button.setBackground(Theme.createInsetRoundRectDrawable(0x10FFFFFF, dp(22), dp(4), dp(6)))
+        button.setOnClickListener(OnClickListener(lambda *_: self._open_menu(viewer)))
+        layout.addView(button, Params(dp(48), dp(48)))
+        self.buttons.append((viewer, button))
+        return button
+
+    def _update_button(self, viewer):
+        if not self.alive:
+            return
+        button = self._button_for(viewer)
+        if button is None:
+            return
+        entry = self._current_entry(viewer)
+        tune = get_private_field(viewer, "tuneItem")
+        send_type = get_private_field(viewer, "sendPhotoType")
+        # shown exactly where the stock photo tools are shown
+        visible = (entry is not None and tune is not None and tune.getTag() is not None
+                   and send_type not in (SELECT_TYPE_AVATAR, SELECT_TYPE_STICKER))
+        button.setVisibility(0 if visible else 8)
+        if visible:
+            self._tint(button, self._active_effect(entry) is not None)
+
+    def _tint(self, button, active):
+        Theme = jclass("org.telegram.ui.ActionBar.Theme")
+        if active:
+            button.setColorFilter(Theme.getColor(Theme.key_chat_editMediaButton))
+        else:
+            button.clearColorFilter()
+
+    def _open_menu(self, viewer):
+        try:
+            entry = self._current_entry(viewer)
+            if entry is None or self.busy or get_private_field(viewer, "currentEditMode") != EDIT_MODE_NONE:
+                return
+            if call_private(entry, "isLivePhoto") and not entry.isUnalivePhoto():
+                self._error(viewer, "Сначала выключите Live: эффект применяется к неподвижному фото")
+                return
+            self.viewer = viewer
+            self.menu_module.FxMenu(
+                get_private_field(viewer, "containerView"), self._button_for(viewer),
+                self._active_effect(entry),
+                lambda effect_id: self._start(viewer, effect_id),
+                is_video=self._is_video(entry)).show()
+        except Exception as error:
+            self.log(traceback.format_exc())
+            self._error(viewer, "ČEZAR FX: %s" % error)
+
+    def _error(self, viewer, text):
+        try:
+            factory = jclass("org.telegram.ui.Components.BulletinFactory")
+            Dark = jclass("org.telegram.ui.Stories.DarkThemeResourceProvider")
+            factory.of(get_private_field(viewer, "containerView"), Dark()).createErrorBulletin(text).show()
+        except Exception:
+            self.log(traceback.format_exc())
+
+    # ---- processing ----
+
+    def _spinner(self, viewer, neural=False):
+        container = get_private_field(viewer, "containerView")
+        context = container.getContext()
+        FrameLayout = jclass("android.widget.FrameLayout")
+        Params = jclass("android.widget.FrameLayout$LayoutParams")
+        overlay = FrameLayout(context)
+        overlay.setBackgroundColor(0x66000000)
+        overlay.setClickable(True)      # no "send" while the picture is being processed
+        overlay.addView(jclass("android.widget.ProgressBar")(context), Params(-2, -2, 17))
+        if neural:
+            self._progress_label(overlay, context, Params)
+        container.addView(overlay, Params(-1, -1))
+        return overlay
+
+    def _progress_label(self, overlay, context, Params):
+        """Text under the spinner, tap to cancel, screen kept on."""
+        label = jclass("android.widget.TextView")(context)
+        label.setTextColor(-1)
+        label.setGravity(17)
+        label.setText("Нейросеть готовится…\nнажмите, чтобы отменить")
+        params = Params(-2, -2, 17)
+        params.topMargin = int(jclass("org.telegram.messenger.AndroidUtilities").dp(96))
+        overlay.addView(label, params)
+        overlay.setKeepScreenOn(True)
+        overlay.setOnClickListener(OnClickListener(lambda *_: self.cancel.set()))
+        self.progress_label = label
+
+    def _progress(self, overlay, done, total):
+        """Worker thread, between tiles. False stops the network."""
+        if not self.alive or self.cancel.is_set() or not overlay.isAttachedToWindow():
+            return False
+        label = self.progress_label
+        text = "Нейросеть: %d%%\nнажмите, чтобы отменить" % (100 * done // total)
+        run_on_ui_thread(lambda: label.setText(text))
+        return True
+
+    def _start(self, viewer, effect_id):
+        overlay = None
+        try:
+            entry = self._current_entry(viewer)
+            if entry is None or self.busy:
+                return
+            if self._active_effect(entry) == effect_id:
+                return                  # never stack the same effect twice
+            if self._is_video(entry):
+                self._apply_video(viewer, entry, effect_id)
+                return
+            if call_private(viewer, "hasAnimatedMediaEntities"):
+                self._error(viewer, "На фото есть анимированные стикеры: уберите их, примените эффект и добавьте снова")
+                return
+            key = self.editor.key_of(entry)
+            record = self.records.get(key)
+            if record is None or entry.filterPath is None:
+                if effect_id is None:
+                    return
+                record = self.editor.Record(entry)
+            clone = entry.clone()
+            if self._upscales(effect_id):
+                high_quality = True     # without HD the app shrinks the photo back to 1280
+            elif record.hd_before is not None:
+                high_quality = record.hd_before
+            else:
+                high_quality = bool(entry.isHighQuality())
+            neural = effect_id is not None and effect_id.startswith("neural:")
+            self.cancel = threading.Event()
+            overlay = self._spinner(viewer, neural)
+            progress = (lambda done, total: self._progress(overlay, done, total)) if neural else None
+            self.busy = True
+        except Exception as error:
+            self.log(traceback.format_exc())
+            self._error(viewer, "ČEZAR FX: %s" % error)
+            return
+
+        def work():
+            result = failure = None
+            try:
+                if effect_id is None:
+                    result = self.editor.render_removal(clone, record, high_quality)
+                else:
+                    result = self.editor.render(clone, record, effect_id, high_quality, progress)
+            except BaseException as error:      # includes java.lang.OutOfMemoryError
+                if type(error).__name__ == "Cancelled":
+                    failure = ""
+                else:
+                    failure = str(error) or type(error).__name__
+                    self.log(traceback.format_exc())
+            run_on_ui_thread(lambda: self._finish(viewer, overlay, entry, key, record,
+                                                  effect_id, result, failure))
+
+        threading.Thread(target=work, name="cezar-fx", daemon=True).start()
+
+    def _apply_video(self, viewer, entry, effect_id):
+        """Nothing is rendered here: the app does it while showing and sending the video."""
+        view = get_private_field(viewer, "videoTextureView")
+        if not isinstance(view, jclass("org.telegram.ui.Components.VideoEditTextureView")):
+            self._error(viewer, "ČEZAR FX: это видео нельзя редактировать")
+            return
+        if (get_private_field(viewer, "bitrate") == -2
+                or not get_private_field(viewer, "videoConvertSupported")):
+            # without re-encoding the file is sent as it is, effect and all lost
+            self._error(viewer, "ČEZAR FX: это видео не перекодируется. Если выбрано качество "
+                                "«Оригинал», смените его")
+            return
+        if call_private(viewer, "getCurrentVideoEditedInfo") is None:
+            self._error(viewer, "ČEZAR FX: видео ещё загружается, попробуйте через секунду")
+            return
+        edit_state = get_private_field(viewer, "editState")
+        current = get_private_field(edit_state, "savedFilterState") or entry.savedFilterState
+        state = self.video.with_effect(current, effect_id)
+
+        entry.savedFilterState = state
+        set_private_field(edit_state, "savedFilterState", state)
+        entry.isFiltered = state is not None
+        self.video.show_in_editor(view, state)
+        call_private(viewer, "updateVideoInfo")     # size estimate: now it re-encodes
+        entry.editedInfo = call_private(viewer, "getCurrentVideoEditedInfo")
+        self._select_current(viewer)
+        self._update_button(viewer)
+        self.log("video: %s" % (effect_id or "removed"))
+
+    def _reattach_video(self, viewer):
+        try:
+            if not self.alive or not call_private(viewer, "isVisible"):
+                return
+            entry = self._current_entry(viewer)
+            if (entry is None or not self._is_video(entry) or self._active_effect(entry) is None
+                    or get_private_field(viewer, "currentEditMode") != EDIT_MODE_NONE):
+                return
+            view = get_private_field(viewer, "videoTextureView")
+            if view is not None:
+                self.video.show_in_editor(view, entry.savedFilterState)
+        except Exception:
+            self.log(traceback.format_exc())
+
+    def _video_failed(self, text):
+        if self.alive and self.viewer is not None:
+            self._error(self.viewer, "ČEZAR FX, видео без эффекта: " + text)
+
+    def _select_current(self, viewer):
+        """Same as after any stock edit: update the picker cell and select the item."""
+        provider = get_private_field(viewer, "placeProvider")
+        index = get_private_field(viewer, "currentIndex")
+        if provider is not None and get_private_field(viewer, "sendPhotoType") in (0, 4):
+            provider.updatePhotoAtIndex(index)
+            if not provider.isPhotoChecked(index):
+                call_private(viewer, "setPhotoChecked")
+
+    def _finish(self, viewer, overlay, entry, key, record, effect_id, result, failure):
+        self.busy = False
+        try:
+            parent = overlay.getParent()
+            if parent is not None:
+                parent.removeView(overlay)
+            if failure == "":
+                return                  # cancelled by the user: nothing to report
+            if failure is not None:
+                self._error(viewer, "ČEZAR FX: " + failure)
+                return
+            if not self.alive or not call_private(viewer, "isVisible"):
+                # the editor was closed meanwhile: leave the photo as it was
+                for path in (result.filter_path, result.image_path, result.thumb_path, result.master):
+                    self.editor.delete(path)
+                return
+            self.editor.commit(entry, record, result, effect_id is None)
+            self._set_quality(viewer, entry, record, effect_id)
+            if effect_id is None:
+                self.records.pop(key, None)
+            else:
+                record.effect = effect_id
+                self.records[key] = record
+            self.log("%s -> %s" % (effect_id or "removed", result.image_path or "original"))
+            self._refresh(viewer, entry, result)
+            if result.sizes is not None:
+                self._report_upscale(viewer, *result.sizes, seconds=result.seconds)
+        except Exception as error:
+            self.log(traceback.format_exc())
+            self._error(viewer, "ČEZAR FX: %s" % error)
+
+    def _upscales(self, effect_id):
+        return effect_id is not None and effect_id.split(":")[0] in ("upscale", "neural")
+
+    def _set_quality(self, viewer, entry, record, effect_id):
+        """The upscale turns HD on; any other choice puts the previous setting back."""
+        if self._upscales(effect_id):
+            if record.hd_before is None:
+                record.hd_before = bool(entry.isHighQuality())
+            entry.highQuality = True
+        elif record.hd_before is not None:
+            entry.highQuality, record.hd_before = record.hd_before, None
+        else:
+            return
+        current = self._current_entry(viewer)
+        button = get_private_field(viewer, "compressItem")
+        if button is not None and current is not None \
+                and self.editor.key_of(current) == self.editor.key_of(entry):
+            button.setPhotoState(bool(entry.isHighQuality()))
+
+    def _report_upscale(self, viewer, width, height, new_width, new_height, seconds=None):
+        if seconds is not None:
+            text = "AI Upscale за %.1f с: %d×%d → %d×%d" % (seconds, width, height,
+                                                          new_width, new_height)
+            if max(width, height) > 1280:
+                text += " (сеть считала копию 1280 px)"
+        elif (width, height) == (new_width, new_height):
+            text = ("Фото уже %d×%d, больше Telegram не отправит: только очистка и резкость"
+                    % (width, height))
+        else:
+            text = "Upscale: %d×%d → %d×%d, HD включён" % (width, height, new_width, new_height)
+        try:
+            factory = jclass("org.telegram.ui.Components.BulletinFactory")
+            Dark = jclass("org.telegram.ui.Stories.DarkThemeResourceProvider")
+            factory.of(get_private_field(viewer, "containerView"), Dark()) \
+                .createSuccessBulletin(text).show()
+        except Exception:
+            self.log(traceback.format_exc())
+
+    def _refresh(self, viewer, entry, result):
+        current = self._current_entry(viewer)
+        if current is None or self.editor.key_of(current) != self.editor.key_of(entry):
+            return
+        edit_state = get_private_field(viewer, "editState")
+        if edit_state is not None:
+            set_private_field(edit_state, "savedFilterState", entry.savedFilterState)
+        set_private_field(viewer, "currentImagePath", result.filter_path or entry.path)
+
+        container = get_private_field(viewer, "containerView")
+        center = viewer.centerImage
+        set_private_field(viewer, "ignoreDidSetImage", True)
+        center.setImageBitmap(result.preview)
+        center.setOrientation(0, True)
+        set_private_field(viewer, "ignoreDidSetImage", False)
+        blur = get_private_field(viewer, "centerBlur")
+        if blur is not None:
+            blur.destroy()
+        container.requestLayout()
+        container.invalidate()
+
+        self._select_current(viewer)
+        self._update_button(viewer)
