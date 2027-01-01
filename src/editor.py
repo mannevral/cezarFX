@@ -100,7 +100,7 @@ def _build_outputs(clone, result, high_quality):
     thumb.recycle()
 
 
-def render(clone, record, effect_id, high_quality, progress=None):
+def render(clone, record, effect_id, high_quality, progress=None, portrait_mask=None):
     """Worker thread. Accepts one effect ID or an ordered [(effect_id, repeat)] chain."""
     chain = ((effect_id, 1),) if isinstance(effect_id, str) else tuple(effect_id)
     if not chain:
@@ -111,7 +111,7 @@ def render(clone, record, effect_id, high_quality, progress=None):
     try:
         source = _load(record.base or str(clone.path))
         started = time.time()
-        output = effects.run_chain(chain, backend, source)
+        output = effects.run_chain(chain, backend, source, portrait_mask=portrait_mask)
         names = [item[0].split(":")[0] for item in chain]
         if "neural" in names:
             result.seconds = time.time() - started
