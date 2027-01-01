@@ -3,7 +3,7 @@ import threading
 import traceback
 from collections import OrderedDict
 
-from java import jclass, jfloat, jshort
+from java import dynamic_proxy, jclass, jfloat, jshort
 
 from android_utils import OnClickListener, run_on_ui_thread
 from base_plugin import BasePlugin
@@ -28,6 +28,71 @@ def call_private(obj, name, *args):
     raise RuntimeError("в этой сборке нет метода " + name)
 
 
+AudioPcmListener = jclass("org.telegram.ui.Components.VideoPlayer$AudioPcmListener")
+AudioVisualizerDelegate = jclass("org.telegram.ui.Components.VideoPlayer$AudioVisualizerDelegate")
+ByteOrder = jclass("java.nio.ByteOrder")
+
+
+class _NoopAudioVisualizer(dynamic_proxy(AudioVisualizerDelegate)):
+    def onVisualizerUpdate(self, playing, animate, values):
+        pass
+
+    def needUpdate(self):
+        return False
+
+
+class _LiveAudioPcmListener(dynamic_proxy(AudioPcmListener)):
+    def __init__(self, plugin):
+        super().__init__()
+        self.plugin = plugin
+        self.sample_rate = 0
+        self.channels = 0
+        self.encoding = 0
+        self.chain = ()
+        self.processor = None
+
+    def onPcmFlush(self, sample_rate, channel_count, encoding):
+        self.sample_rate = int(sample_rate)
+        self.channels = int(channel_count)
+        self.encoding = int(encoding)
+        self.chain = ()
+        self.processor = None
+
+    def onPcm(self, buffer):
+        try:
+            chain = self.plugin._live_audio_chain()
+            if chain != self.chain:
+                self.chain = chain
+                self.processor = (self.plugin.audio_fx.AudioStreamProcessor(
+                    chain, self.sample_rate, self.channels, realtime=True)
+                    if chain and self.sample_rate >= 8000 and self.channels in (1, 2) else None)
+            if self.processor is None or buffer is None:
+                return
+            buffer.order(ByteOrder.LITTLE_ENDIAN)
+            start, end = int(buffer.position()), int(buffer.limit())
+            if self.encoding == 2:
+                count = (end - start) // 2
+                if count <= 0:
+                    return
+                samples = [int(buffer.getShort(start + index * 2)) for index in range(count)]
+                pcm = struct.pack("<%dh" % count, *samples)
+                processed = struct.unpack("<%dh" % count, self.processor.process_pcm(pcm))
+                for index, value in enumerate(processed):
+                    buffer.putShort(start + index * 2, jshort(value))
+            elif self.encoding == 4:
+                count = (end - start) // 4
+                if count <= 0:
+                    return
+                samples = [max(-32768, min(32767, int(buffer.getFloat(start + index * 4) * 32767.0)))
+                           for index in range(count)]
+                pcm = struct.pack("<%dh" % count, *samples)
+                processed = struct.unpack("<%dh" % count, self.processor.process_pcm(pcm))
+                for index, value in enumerate(processed):
+                    buffer.putFloat(start + index * 4, jfloat(value / 32768.0))
+        except Exception:
+            self.plugin.log("Live Audio FX failed: " + traceback.format_exc())
+
+
 class CezarImageFx(BasePlugin):
 
     def on_plugin_load(self):
@@ -42,6 +107,8 @@ class CezarImageFx(BasePlugin):
         self.audio_sessions = {}
         self.audio_pending = {}
         self.audio_active_pending = None
+        self.live_audio_visualizer = _NoopAudioVisualizer()
+        self.live_audio_listener = _LiveAudioPcmListener(self)
         self.menu_multi = {}
         self.audio_chain_overrides = {}
         self.portrait_cache = OrderedDict()
@@ -59,7 +126,11 @@ class CezarImageFx(BasePlugin):
         viewer = jclass(PHOTO_VIEWER)
         state = jclass(EDIT_STATE)
         hooks = (
-            (viewer, "setImageIndex", dict(after=self._after_set_index)),
+            (viewer, "setImageIndex", dict(before=self._before_prepare_player,
+                                           after=self._after_set_index)),
+            (viewer, "preparePlayer", dict(before=self._before_prepare_player)),
+            (jclass("org.telegram.ui.Components.VideoPlayer"), "ensurePlayerCreated",
+             dict(before=self._before_video_player_create)),
             (viewer, "switchToEditMode", dict(before=self._before_edit_mode,
                                               after=self._after_edit_mode)),
             (state, "reset", dict(before=self._before_reset)),
@@ -125,6 +196,49 @@ class CezarImageFx(BasePlugin):
             self.log(traceback.format_exc())
 
     # ---- hooks ----
+
+    def _before_prepare_player(self, param):
+        self.viewer = param.thisObject
+        try:
+            player = get_private_field(param.thisObject, "videoPlayer")
+            if player is not None:
+                self._attach_live_audio(player)
+        except Exception:
+            self.log("Live Audio FX attach failed: " + traceback.format_exc())
+
+    def _before_video_player_create(self, param):
+        try:
+            viewer = self.viewer
+            if viewer is None:
+                return
+            player = get_private_field(viewer, "videoPlayer")
+            if player is not None and int(jclass("java.lang.System").identityHashCode(player)) == int(
+                    jclass("java.lang.System").identityHashCode(param.thisObject)):
+                self._attach_live_audio(player)
+        except Exception:
+            self.log("Live Audio FX player hook failed: " + traceback.format_exc())
+
+    def _attach_live_audio(self, player):
+        try:
+            if get_private_field(player, "player") is not None:
+                return
+            player.setAudioVisualizerDelegate(self.live_audio_visualizer)
+            player.setAudioPcmListener(self.live_audio_listener)
+        except Exception:
+            self.log("Live Audio FX listener unavailable: " + traceback.format_exc())
+
+    def _live_audio_chain(self):
+        viewer = self.viewer
+        if viewer is None:
+            return ()
+        entry = self._current_entry(viewer)
+        if entry is None or not self._is_video(entry):
+            return ()
+        key = self.editor.key_of(entry)
+        edit_state = get_private_field(viewer, "editState")
+        state = (get_private_field(edit_state, "savedFilterState") if edit_state is not None else None)
+        state = state or entry.savedFilterState
+        return self.audio_chain_overrides.get(key, self.video.audio_chain_of(state))
 
     def _after_set_index(self, param):
         viewer = param.thisObject
@@ -456,8 +570,7 @@ class CezarImageFx(BasePlugin):
                     self.portrait_masks[entry_key] = mask
                 if failure is not None:
                     if self.portrait_generation.get(entry_key) == generation:
-                        self._error(viewer, "AI Portrait" if mode == "ai" else "Portrait Lite")
-                        self._error(viewer, failure)
+                        self._error(viewer, ("AI Portrait: " if mode == "ai" else "Portrait Lite: ") + failure)
                     return
                 if (not self.alive or self.portrait_generation.get(entry_key) != generation
                         or not call_private(viewer, "isVisible")):
