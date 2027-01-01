@@ -347,7 +347,9 @@ class CezarImageFx(BasePlugin):
             self.viewer = viewer
             record = self.records.get(self.editor.key_of(entry))
             is_video = self._is_video(entry)
-            video_state = entry.savedFilterState if is_video else None
+            edit_state = get_private_field(viewer, "editState") if is_video else None
+            video_state = ((get_private_field(edit_state, "savedFilterState") if edit_state is not None else None)
+                           or entry.savedFilterState) if is_video else None
             max_chain_steps = (2 if video_state is not None and int(video_state.blurType) != 0
                                else 4) if is_video else 999
             active_chain = (self.video.chain_of(video_state) if is_video else
