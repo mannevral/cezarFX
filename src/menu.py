@@ -262,7 +262,7 @@ class FxMenu:
         seek.setProgress(int(round(self.portrait_value[0] * 100)))
         panel.addView(seek, LayoutParams(-1, -2))
         seek.setOnSeekBarChangeListener(_PortraitSeekListener(
-            label, self.portrait_value, self.on_portrait_preview, self.portrait_mode))
+            label, self.portrait_value, self._portrait_preview_changed, self.portrait_mode))
         page.addView(panel)
         page.addGap()
         page.add(0, "Применить", R(self._apply_portrait))
@@ -271,16 +271,23 @@ class FxMenu:
             self.on_portrait_preview(self.portrait_value[0], self.portrait_mode)
         self._switch(page)
 
+    def _portrait_preview_changed(self, value, mode):
+        self.portrait_strength = value
+        self.portrait_mode = mode
+        if self.on_portrait_preview is not None:
+            self.on_portrait_preview(value, mode)
+
     def _apply_portrait(self):
+        self.portrait_strength = self.portrait_value[0]
         self.options.dismiss()
         if self.on_portrait_apply is not None:
-            self.on_portrait_apply(self.portrait_value[0], self.portrait_mode)
+            self.on_portrait_apply(self.portrait_strength, self.portrait_mode)
 
     def _portrait_back(self):
+        self.portrait_strength = self.portrait_value[0]
         if self.on_portrait_cancel is not None:
             self.on_portrait_cancel()
-        if self.portrait_page is not None:
-            self._switch(self.portrait_page)
+        self._switch(self._portrait_page())
 
     def _audio_levels(self):
         if self.audio_page is None:
