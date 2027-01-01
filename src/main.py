@@ -110,6 +110,8 @@ class CezarImageFx(BasePlugin):
         self.live_audio_visualizer = _NoopAudioVisualizer()
         self.live_audio_processor = _LiveAudioProcessor(self)
         self.menu_multi = {}
+        self.active_menu = None
+        self.menu_reopen_generation = 0
         self.audio_chain_overrides = {}
         self.portrait_cache = OrderedDict()
         self.portrait_generation = {}
@@ -546,7 +548,7 @@ class CezarImageFx(BasePlugin):
                 portrait_mode, portrait_strength = "lite", float(active_effect.split(":", 1)[1])
             else:
                 portrait_mode, portrait_strength = "lite", 0.65
-            self.menu_module.FxMenu(
+            menu = self.menu_module.FxMenu(
                 get_private_field(viewer, "containerView"), self._button_for(viewer),
                 active_effect,
                 lambda effect_id: self._start(viewer, effect_id),
@@ -563,7 +565,9 @@ class CezarImageFx(BasePlugin):
                 on_portrait_apply=lambda strength, mode: self._apply_portrait(viewer, entry, strength, mode),
                 on_portrait_cancel=lambda: self._restore_portrait_preview(viewer, entry),
                 on_portrait_unavailable=lambda: self._error(viewer,
-                    "AI Portrait недоступен в этой сборке ExteraGram: не найдена библиотека ML Kit.")).show()
+                    "AI Portrait недоступен в этой сборке ExteraGram: не найдена библиотека ML Kit."))
+            self.active_menu = menu
+            menu.show()
         except Exception as error:
             self.log(traceback.format_exc())
             self._error(viewer, "ČEZAR FX: %s" % error)
@@ -685,7 +689,23 @@ class CezarImageFx(BasePlugin):
 
     def _set_menu_multi(self, viewer, entry_key, enabled):
         self.menu_multi[entry_key] = bool(enabled)
-        run_on_ui_thread(lambda: self._open_menu(viewer), 80)
+        self.menu_reopen_generation += 1
+        generation = self.menu_reopen_generation
+        old_menu, self.active_menu = self.active_menu, None
+        try:
+            if old_menu is not None:
+                old_menu.options.dismiss()
+        except Exception:
+            self.log("old FX menu dismiss failed: " + traceback.format_exc())
+
+        # ItemOptions uses a popup plus a swipe-back foreground. Wait for the
+        # dismissal animation to finish before creating the replacement popup.
+        def reopen():
+            if not self.alive or generation != self.menu_reopen_generation:
+                return
+            self._open_menu(viewer)
+
+        run_on_ui_thread(reopen, 350)
 
     def _error(self, viewer, text):
         try:
