@@ -267,7 +267,7 @@ def apply_chain(pcm, sample_rate, channels, chain):
 
 
 class AudioStreamProcessor:
-    """Chunk-safe PCM processor used after Telegram mixes decoded audio inputs.
+    """Chunk-safe PCM processor for decoded audio and Java ShortBuffer sample arrays.
 
     A raw overlap window is retained so filters, echoes and reverbs have enough
     pre-roll at each codec chunk boundary. Output duration and channel layout
