@@ -19,6 +19,18 @@ class MediaChainTest(unittest.TestCase):
         self.assertLess(code, 2 ** 24)
         self.assertEqual(chain, media_chain.decode_video_chain(float(code)))
 
+    def test_video_four_steps_round_trip(self):
+        chain = (
+            (media_chain.VIDEO_EFFECT_IDS[0], 2),
+            (media_chain.VIDEO_EFFECT_IDS[8], 4),
+            (media_chain.VIDEO_EFFECT_IDS[20], 12),
+            (media_chain.VIDEO_EFFECT_IDS[-1], 3),
+        )
+        first, second = media_chain.encode_video_chain_parts(chain)
+        self.assertLess(first, 2 ** 24)
+        self.assertLess(second, 2 ** 24)
+        self.assertEqual(chain, media_chain.decode_video_chain_parts(float(first), float(second)))
+
     def test_audio_two_steps_round_trip(self):
         chain = (("voice_feminine", 3), ("radio", 12))
         code = media_chain.encode_audio_chain(chain)
