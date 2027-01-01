@@ -1,6 +1,7 @@
 import struct
 import threading
 import traceback
+from collections import OrderedDict
 
 from java import jclass, jfloat, jshort
 
@@ -43,6 +44,8 @@ class CezarImageFx(BasePlugin):
         self.audio_active_pending = None
         self.menu_multi = {}
         self.audio_chain_overrides = {}
+        self.portrait_cache = OrderedDict()
+        self.portrait_generation = {}
         self.frames = video.FrameHook(self.log, self._video_failed)
         self.viewer = None
         self.records = {}
@@ -151,7 +154,11 @@ class CezarImageFx(BasePlugin):
         # the app discards all edits (photo unselected, picker closed)
         entry = param.thisObject
         if isinstance(entry, jclass("org.telegram.messenger.MediaController$PhotoEntry")):
-            record = self.records.pop(self.editor.key_of(entry), None)
+            entry_key = self.editor.key_of(entry)
+            record = self.records.pop(entry_key, None)
+            self.portrait_generation.pop(entry_key, None)
+            for cache_key in [key for key in self.portrait_cache if key[0] == entry_key]:
+                self.portrait_cache.pop(cache_key, None)
             if record is not None and record.hd_before is not None:
                 entry.highQuality = record.hd_before
 
@@ -369,10 +376,82 @@ class CezarImageFx(BasePlugin):
                 on_pick_audio_chain=lambda chain: self._apply_video_audio_chain(viewer, entry, chain),
                 max_chain_steps=max_chain_steps,
                 multi=self.menu_multi.get(entry_key, False),
-                on_toggle_multi=lambda enabled: self._set_menu_multi(viewer, entry_key, enabled)).show()
+                on_toggle_multi=lambda enabled: self._set_menu_multi(viewer, entry_key, enabled),
+                on_portrait_preview=lambda strength: self._preview_portrait(viewer, entry, strength),
+                on_portrait_apply=lambda strength: self._start(viewer, "portrait:%.2f" % strength),
+                on_portrait_cancel=lambda: self._restore_portrait_preview(viewer, entry),
+                on_portrait_unavailable=lambda: self._error(viewer,
+                    "AI Portrait пока недоступен: локальная модель сегментации и runtime ещё не подключены.")).show()
         except Exception as error:
             self.log(traceback.format_exc())
             self._error(viewer, "ČEZAR FX: %s" % error)
+
+    def _preview_portrait(self, viewer, entry, strength):
+        entry_key = self.editor.key_of(entry)
+        cache_key = (entry_key, int(round(max(0.0, min(1.0, float(strength))) * 100)))
+        cached = self.portrait_cache.get(cache_key)
+        if cached is not None:
+            self.portrait_cache.move_to_end(cache_key)
+            self._display_portrait_preview(viewer, entry, cached)
+            return
+        generation = self.portrait_generation.get(entry_key, 0) + 1
+        self.portrait_generation[entry_key] = generation
+        record = self.records.get(entry_key)
+
+        def work():
+            bitmap = None
+            failure = None
+            try:
+                bitmap = self.editor.render_portrait_preview(entry, record, cache_key[1] / 100.0)
+            except BaseException as error:
+                failure = str(error) or type(error).__name__
+                self.log(traceback.format_exc())
+
+            def finish():
+                if failure is not None:
+                    self._error(viewer, "Portrait Lite: " + failure)
+                    return
+                if (not self.alive or self.portrait_generation.get(entry_key) != generation
+                        or not call_private(viewer, "isVisible")):
+                    if bitmap is not None and not bitmap.isRecycled():
+                        bitmap.recycle()
+                    return
+                self.portrait_cache[cache_key] = bitmap
+                self.portrait_cache.move_to_end(cache_key)
+                while len(self.portrait_cache) > 5:
+                    self.portrait_cache.popitem(last=False)
+                self._display_portrait_preview(viewer, entry, bitmap)
+
+            run_on_ui_thread(finish)
+
+        threading.Thread(target=work, name="cezar-portrait-preview", daemon=True).start()
+
+    def _display_portrait_preview(self, viewer, entry, bitmap):
+        current = self._current_entry(viewer)
+        if current is None or self.editor.key_of(current) != self.editor.key_of(entry):
+            return
+        center = viewer.centerImage
+        set_private_field(viewer, "ignoreDidSetImage", True)
+        center.setImageBitmap(bitmap)
+        center.setOrientation(0, True)
+        set_private_field(viewer, "ignoreDidSetImage", False)
+        container = get_private_field(viewer, "containerView")
+        container.invalidate()
+
+    def _restore_portrait_preview(self, viewer, entry):
+        entry_key = self.editor.key_of(entry)
+        self.portrait_generation[entry_key] = self.portrait_generation.get(entry_key, 0) + 1
+        record = self.records.get(entry_key)
+        path = (entry.filterPath if entry.filterPath is not None else str(entry.path))
+        bitmap = None
+        try:
+            bitmap = self.editor._load(path)
+            self._display_portrait_preview(viewer, entry, bitmap)
+        except Exception:
+            self.log(traceback.format_exc())
+        finally:
+            # The ImageReceiver retains the bitmap; it is not owned by the cache.
+            pass
 
     def _set_menu_multi(self, viewer, entry_key, enabled):
         self.menu_multi[entry_key] = bool(enabled)
