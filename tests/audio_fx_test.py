@@ -93,6 +93,15 @@ class AudioFxTest(unittest.TestCase):
         self.assertEqual(len(source), len(output))
         self.assertGreater(estimate(shifted), estimate(original) * 1.25)
 
+    def test_process_samples_supports_shortbuffer_layout(self):
+        source = struct.unpack("<8h", struct.pack("<8h", 1000, -1000, 2000, -2000,
+                                                  3000, -3000, 4000, -4000))
+        processor = audio_fx.AudioStreamProcessor([("overdrive", 1)], 16000, 2,
+                                                  realtime=True)
+        output = processor.process_samples(source)
+        self.assertEqual(len(source), len(output))
+        self.assertNotEqual(tuple(source), tuple(output))
+
     def test_invalid_pcm_rejected(self):
         with self.assertRaises(ValueError):
             audio_fx.apply_effect(b"\x00", 16000, 1, "telephone")
