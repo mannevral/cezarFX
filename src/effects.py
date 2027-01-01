@@ -226,7 +226,6 @@ def run(effect_id, backend, source):
 def run_chain(steps, backend, source):
     """Render an ordered list of (effect_id, repeat) steps in one source pass."""
     current = source
-    owned = []
     try:
         for effect_id, repeat in steps:
             for _ in range(max(1, min(12, int(repeat)))):
@@ -234,10 +233,8 @@ def run_chain(steps, backend, source):
                 if current is not source and current is not output:
                     backend.release(current)
                 current = output
-                owned.append(output)
         return current
     except BaseException:
-        for image in owned:
-            if image is not current:
-                backend.release(image)
+        if current is not source:
+            backend.release(current)
         raise
