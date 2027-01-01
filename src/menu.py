@@ -84,8 +84,9 @@ class FxMenu:
         self.options.addGap()
         self.options.add(0, "Выключить мультивыбор" if self.multi else "Выбрать несколько эффектов",
                          R(self._toggle_multi))
-        self.options.addGap()
-        self.options.add(0, "Портрет  ›", R(lambda: self._from_root(self._portrait_page())))
+        if not self.is_video:
+            self.options.addGap()
+            self.options.add(0, "Портрет  ›", R(lambda: self._from_root(self._portrait_page())))
         if self.is_video:
             self.options.addGap()
             self.options.add(0, "Audio FX  ›", R(lambda: self._from_root(self._audio_levels())))
