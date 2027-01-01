@@ -40,6 +40,9 @@ class CezarImageFx(BasePlugin):
         self.audio_fx = video.audio_fx
         self.audio_sessions = {}
         self.audio_pending = {}
+        self.audio_active_pending = None
+        self.menu_multi = {}
+        self.audio_chain_overrides = {}
         self.frames = video.FrameHook(self.log, self._video_failed)
         self.viewer = None
         self.records = {}
@@ -157,6 +160,7 @@ class CezarImageFx(BasePlugin):
 
     def _before_convert_video(self, param):
         try:
+            self.audio_active_pending = None
             if not param.args:
                 return
             message = param.args[0]
@@ -175,10 +179,12 @@ class CezarImageFx(BasePlugin):
                 # restores this gain before applying the selected effect chain.
                 set_private_field(info, "volume", jfloat(0.998))
                 gain = 1.0 / 0.998
-            self.audio_pending[self._thread_id()] = {
+            pending = {
                 "chain": chain, "gain": gain, "info": info,
                 "original_volume": volume if forced else None,
             }
+            self.audio_pending[self._thread_id()] = pending
+            self.audio_active_pending = pending
         except Exception:
             self.log(traceback.format_exc())
 
@@ -196,7 +202,7 @@ class CezarImageFx(BasePlugin):
             identity = int(jclass("java.lang.System").identityHashCode(recorder))
             processor = self.audio_sessions.get(identity)
             if processor is None:
-                pending = self.audio_pending.get(self._thread_id())
+                pending = self.audio_pending.get(self._thread_id()) or self.audio_active_pending
                 if not pending:
                     return
                 sample_rate = int(get_private_field(recorder, "sampleRate"))
@@ -205,9 +211,17 @@ class CezarImageFx(BasePlugin):
                     pending["chain"], sample_rate, channels)
                 processor.input_gain = pending["gain"]
                 self.audio_sessions[identity] = processor
-            buffer = param.args[0]
+            buffer = next((arg for arg in param.args
+                           if hasattr(arg, "position") and hasattr(arg, "get")
+                           and hasattr(arg, "put")), None)
+            if buffer is None:
+                self.log("Audio FX: AudioRecoder.mix не передал ByteBuffer")
+                return
             count = int(buffer.position())
             if count <= 0:
+                count = int(buffer.limit())
+            if count <= 0:
+                self.log("Audio FX: пустой PCM-буфер в mix")
                 return
             samples = [int(buffer.get(index)) for index in range(count)]
             pcm = struct.pack("<%dh" % count, *samples)
@@ -222,6 +236,9 @@ class CezarImageFx(BasePlugin):
         try:
             identity = int(jclass("java.lang.System").identityHashCode(param.thisObject))
             self.audio_sessions.pop(identity, None)
+            if not self.audio_sessions:
+                self.audio_active_pending = None
+                self.audio_pending.clear()
         except Exception:
             self.log(traceback.format_exc())
 
@@ -336,7 +353,9 @@ class CezarImageFx(BasePlugin):
             active_chain = (self.video.chain_of(video_state) if is_video else
                             record.chain if record is not None and record.chain else
                             ((record.effect, 1),) if record is not None and record.effect else ())
-            active_audio_chain = self.video.audio_chain_of(video_state) if is_video else ()
+            entry_key = self.editor.key_of(entry)
+            active_audio_chain = (self.audio_chain_overrides.get(
+                entry_key, self.video.audio_chain_of(video_state)) if is_video else ())
             self.menu_module.FxMenu(
                 get_private_field(viewer, "containerView"), self._button_for(viewer),
                 self._active_effect(entry),
@@ -346,10 +365,16 @@ class CezarImageFx(BasePlugin):
                 on_pick_chain=lambda chain: self._start(viewer, chain),
                 active_audio_chain=active_audio_chain,
                 on_pick_audio_chain=lambda chain: self._apply_video_audio_chain(viewer, entry, chain),
-                max_chain_steps=max_chain_steps).show()
+                max_chain_steps=max_chain_steps,
+                multi=self.menu_multi.get(entry_key, False),
+                on_toggle_multi=lambda enabled: self._set_menu_multi(viewer, entry_key, enabled)).show()
         except Exception as error:
             self.log(traceback.format_exc())
             self._error(viewer, "ČEZAR FX: %s" % error)
+
+    def _set_menu_multi(self, viewer, entry_key, enabled):
+        self.menu_multi[entry_key] = bool(enabled)
+        run_on_ui_thread(lambda: self._open_menu(viewer), 80)
 
     def _error(self, viewer, text):
         try:
@@ -519,6 +544,7 @@ class CezarImageFx(BasePlugin):
             edit_state = get_private_field(viewer, "editState")
             current = get_private_field(edit_state, "savedFilterState") or entry.savedFilterState
             state = self.video.with_audio_chain(current, normalized)
+            self.audio_chain_overrides[self.editor.key_of(entry)] = normalized
             self._commit_video_state(viewer, entry, state, "video Audio FX: %s" % (normalized or "removed"))
         except Exception as error:
             self.log(traceback.format_exc())
