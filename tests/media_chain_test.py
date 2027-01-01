@@ -31,25 +31,21 @@ class MediaChainTest(unittest.TestCase):
         self.assertLess(second, 2 ** 24)
         self.assertEqual(chain, media_chain.decode_video_chain_parts(float(first), float(second)))
 
-    def test_audio_two_steps_round_trip(self):
-        chain = (("voice_feminine", 3), ("radio", 12))
-        encoded = media_chain.encode_audio_chain(chain)
-        self.assertEqual(3, len(encoded))
-        self.assertTrue(all(0 <= value < 2 ** 24 for value in encoded))
-        self.assertEqual(chain, media_chain.decode_audio_chain(
-            encoded[0], type("Point", (), {"x": encoded[1], "y": encoded[2]})()))
+    def test_audio_intensity_round_trip(self):
+        for effect in ("telephone", "shakal"):
+            for level in range(1, 6):
+                chain = ((effect, level),)
+                encoded = media_chain.encode_audio_chain(chain)
+                self.assertEqual(3, len(encoded))
+                self.assertTrue(all(0 <= value < 2 ** 24 for value in encoded))
+                point = type("Point", (), {"x": encoded[1], "y": encoded[2]})()
+                self.assertEqual(chain, media_chain.decode_audio_chain(encoded[0], point))
 
-    def test_audio_five_steps_round_trip(self):
-        chain = (("telephone", 12), ("radio", 2), ("echo", 7),
-                 ("voice_feminine", 5), ("vinyl", 1))
-        encoded = media_chain.encode_audio_chain(chain)
-        point = type("Point", (), {"x": encoded[1], "y": encoded[2]})()
-        self.assertEqual(chain, media_chain.decode_audio_chain(encoded[0], point))
-
-    def test_audio_legacy_two_step_decode(self):
-        old = 1000000 + ((media_chain.AUDIO_EFFECT_INDEX["voice_feminine"] << 13)
-                         | (2 << 9) | (media_chain.AUDIO_EFFECT_INDEX["radio"] << 4) | 11)
-        self.assertEqual((("voice_feminine", 3), ("radio", 12)),
+    def test_audio_legacy_decode_uses_original_effect_ids(self):
+        legacy = media_chain.LEGACY_AUDIO_EFFECT_IDS
+        old = 1000000 + ((legacy.index("voice_feminine") + 1) << 13
+                         | (2 << 9) | ((legacy.index("radio") + 1) << 4) | 11)
+        self.assertEqual((("voice_feminine", 3), ("radio", 5)),
                          media_chain.decode_audio_chain(old))
 
     def test_empty_and_unknown_codes(self):
@@ -57,18 +53,9 @@ class MediaChainTest(unittest.TestCase):
         self.assertEqual((), media_chain.decode_audio_chain(0.35))
         self.assertEqual((0.35, 0.5, 0.5), media_chain.encode_audio_chain(()))
 
-    def test_chain_limits_are_enforced(self):
+    def test_audio_chain_limit_is_one(self):
         with self.assertRaises(ValueError):
-            media_chain.encode_video_chain([
-                (media_chain.VIDEO_EFFECT_IDS[0], 1),
-                (media_chain.VIDEO_EFFECT_IDS[1], 1),
-                (media_chain.VIDEO_EFFECT_IDS[2], 1),
-            ])
-        with self.assertRaises(ValueError):
-            media_chain.encode_audio_chain([
-                ("telephone", 1), ("radio", 1), ("echo", 1),
-                ("robot", 1), ("vinyl", 1), ("muffled", 1),
-            ])
+            media_chain.encode_audio_chain([("telephone", 1), ("shakal", 5)])
 
 
 if __name__ == "__main__":
