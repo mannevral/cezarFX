@@ -51,7 +51,7 @@ import media_chain
 EFFECT_BY_CODE = media_chain.EFFECT_BY_CODE
 CODE_BY_EFFECT = media_chain.CODE_BY_EFFECT
 VIDEO_EFFECT_IDS = media_chain.VIDEO_EFFECT_IDS
-MAX_CHAIN_STEPS = media_chain.MAX_CHAIN_STEPS
+MAX_CHAIN_STEPS = media_chain.MAX_VIDEO_CHAIN_STEPS
 
 
 def encode_video_chain(chain):
@@ -71,7 +71,11 @@ def decode_audio_chain(value):
 
 
 def chain_of(state):
-    return decode_video_chain(state.blurAngle) if state is not None else ()
+    if state is None:
+        return ()
+    if int(state.blurType) == 0:
+        return media_chain.decode_video_chain_parts(state.blurAngle, state.blurExcludeBlurSize)
+    return decode_video_chain(state.blurAngle)
 
 
 def effect_of(state):
@@ -100,10 +104,22 @@ def _copy_state(state):
 def with_chain(state, chain):
     copy = _copy_state(state)
     if chain:
-        copy.blurAngle = float(encode_video_chain(chain))
+        normalized = tuple(chain)
+        if len(normalized) > MAX_CHAIN_STEPS:
+            raise ValueError("видео поддерживает максимум четыре эффекта в цепочке")
+        if len(normalized) > 2 and int(copy.blurType) != 0:
+            raise ValueError("при включённом штатном размытии можно объединить максимум два эффекта")
+        first, second = media_chain.encode_video_chain_parts(normalized)
+        copy.blurAngle = float(first)
+        if second is not None:
+            copy.blurExcludeBlurSize = float(second)
+        elif int(copy.blurType) == 0:
+            copy.blurExcludeBlurSize = 0.15
         return copy
     if chain_of(copy):
         copy.blurAngle = math.pi / 2
+        if int(copy.blurType) == 0:
+            copy.blurExcludeBlurSize = 0.15
     untouched = all(not getattr(copy, name) for name in _VALUES)
     if untouched and copy.curvesToolValue.shouldBeSkipped() and not audio_chain_of(copy):
         return None
