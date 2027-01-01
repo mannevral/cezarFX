@@ -870,10 +870,10 @@ class CezarImageFx(BasePlugin):
         if not self._check_video_editable(viewer):
             return
         try:
-            normalized = tuple((str(effect), max(1, min(12, int(repeat))))
-                               for effect, repeat in chain)
+            normalized = tuple((str(effect), max(1, min(5, int(level))))
+                               for effect, level in chain)
             if len(normalized) > self.video.media_chain.MAX_AUDIO_CHAIN_STEPS:
-                raise ValueError("Audio FX поддерживает максимум пять эффектов в цепочке")
+                raise ValueError("Audio FX: выберите только один эффект")
             edit_state = get_private_field(viewer, "editState")
             current = get_private_field(edit_state, "savedFilterState") or entry.savedFilterState
             state = self.video.with_audio_chain(current, normalized)
