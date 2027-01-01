@@ -17,6 +17,17 @@ LIST_HEIGHT_DP = 360
 MAX_REPEAT = 12
 
 SeekListener = jclass("android.widget.SeekBar$OnSeekBarChangeListener")
+DialogClickListener = jclass("android.content.DialogInterface$OnClickListener")
+
+
+class _DialogClickListener(dynamic_proxy(DialogClickListener)):
+    def __init__(self, callback):
+        super().__init__()
+        self.callback = callback
+
+    def onClick(self, dialog, which):
+        if self.callback is not None:
+            self.callback()
 
 
 class _PortraitSeekListener(dynamic_proxy(SeekListener)):
@@ -243,11 +254,11 @@ class FxMenu:
         builder = Builder(context)
         builder.setTitle("Portrait Lite")
         builder.setView(layout)
-        builder.setPositiveButton("Применить", R(
-            lambda *_: self.on_portrait_apply(value[0])
+        builder.setPositiveButton("Применить", _DialogClickListener(
+            lambda: self.on_portrait_apply(value[0])
             if self.on_portrait_apply is not None else None))
-        builder.setNegativeButton("Отмена", R(
-            lambda *_: self.on_portrait_cancel()
+        builder.setNegativeButton("Отмена", _DialogClickListener(
+            lambda: self.on_portrait_cancel()
             if self.on_portrait_cancel is not None else None))
         builder.show()
 
