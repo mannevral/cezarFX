@@ -62,6 +62,7 @@ class Record:
         self.saved_state = entry.savedFilterState
         self.was_filtered = bool(entry.isFiltered)
         self.effect = None
+        self.chain = ()
         self.master = None          # private copy of the effect output
         self.hd_before = None       # HD choice replaced by the upscale, to give it back
         if entry.filterPath is not None:
@@ -100,18 +101,21 @@ def _build_outputs(clone, result, high_quality):
 
 
 def render(clone, record, effect_id, high_quality, progress=None):
-    """Worker thread. clone is a private PhotoEntry.clone(); the live entry is not touched."""
+    """Worker thread. Accepts one effect ID or an ordered [(effect_id, repeat)] chain."""
+    chain = ((effect_id, 1),) if isinstance(effect_id, str) else tuple(effect_id)
+    if not chain:
+        raise ValueError("effect chain is empty")
     result = Result()
     backend = AndroidBackend(progress)
     source = output = None
     try:
         source = _load(record.base or str(clone.path))
         started = time.time()
-        output = effects.run(effect_id, backend, source)
-        name = effect_id.split(":")[0]
-        if name == "neural":
+        output = effects.run_chain(chain, backend, source)
+        names = [item[0].split(":")[0] for item in chain]
+        if "neural" in names:
             result.seconds = time.time() - started
-        if name in filters.PHOTO_ONLY:
+        if any(name in filters.PHOTO_ONLY for name in names):
             result.sizes = (source.getWidth(), source.getHeight(),
                             output.getWidth(), output.getHeight())
         source.recycle()
