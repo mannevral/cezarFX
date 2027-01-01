@@ -66,8 +66,8 @@ def encode_audio_chain(chain):
     return media_chain.encode_audio_chain(chain)
 
 
-def decode_audio_chain(value):
-    return media_chain.decode_audio_chain(value)
+def decode_audio_chain(value, point=None):
+    return media_chain.decode_audio_chain(value, point)
 
 
 def chain_of(state):
