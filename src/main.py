@@ -633,7 +633,7 @@ class CezarImageFx(BasePlugin):
             edit_state = get_private_field(viewer, "editState")
             current = get_private_field(edit_state, "savedFilterState") or entry.savedFilterState
             state = self.video.with_chain(current, normalized)
-            self._commit_video_state(viewer, entry, state, "video visual chain: %s" % (normalized or "removed"))
+            self._commit_video_state(viewer, entry, state, "video visual chain: " + str(normalized or "removed"))
         except Exception as error:
             self.log(traceback.format_exc())
             self._error(viewer, "ČEZAR FX: " + str(error))
@@ -645,13 +645,13 @@ class CezarImageFx(BasePlugin):
         try:
             normalized = tuple((str(effect), max(1, min(12, int(repeat))))
                                for effect, repeat in chain)
-            if len(normalized) > 2:
-                raise ValueError("Audio FX поддерживает максимум два эффекта в цепочке")
+            if len(normalized) > self.video.media_chain.MAX_AUDIO_CHAIN_STEPS:
+                raise ValueError("Audio FX поддерживает максимум пять эффектов в цепочке")
             edit_state = get_private_field(viewer, "editState")
             current = get_private_field(edit_state, "savedFilterState") or entry.savedFilterState
             state = self.video.with_audio_chain(current, normalized)
             self.audio_chain_overrides[self.editor.key_of(entry)] = normalized
-            self._commit_video_state(viewer, entry, state, "video Audio FX: %s" % (normalized or "removed"))
+            self._commit_video_state(viewer, entry, state, "video Audio FX: " + str(normalized or "removed"))
         except Exception as error:
             self.log(traceback.format_exc())
             self._error(viewer, "Audio FX: " + str(error))
