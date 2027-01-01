@@ -50,6 +50,21 @@ class AudioFxTest(unittest.TestCase):
         output = b"".join(processor.process_pcm(chunk) for chunk in chunks)
         self.assertEqual(len(source), len(output))
 
+    def test_voice_pitch_changes_pitch_without_changing_duration(self):
+        source = self.tone(seconds=0.25, rate=16000)
+        output = audio_fx.apply_effect(source, 16000, 1, "voice_child")
+        original = struct.unpack("<%dh" % (len(source) // 2), source)
+        shifted = struct.unpack("<%dh" % (len(output) // 2), output)
+
+        def estimate(samples):
+            start, end = 400, len(samples) - 400
+            crossings = sum(1 for a, b in zip(samples[start:end - 1], samples[start + 1:end])
+                            if a <= 0 < b)
+            return crossings * 16000.0 / (end - start)
+
+        self.assertEqual(len(source), len(output))
+        self.assertGreater(estimate(shifted), estimate(original) * 1.25)
+
     def test_invalid_pcm_rejected(self):
         with self.assertRaises(ValueError):
             audio_fx.apply_effect(b"\x00", 16000, 1, "telephone")
