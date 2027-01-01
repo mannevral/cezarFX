@@ -44,7 +44,6 @@ class _Failure(dynamic_proxy(OnFailureListener)):
 def _client():
     global _segmenter
     if _segmenter is None:
-        jclass("org.telegram.messenger.ApplicationLoader").ensureMlKitInitialized()
         options = SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
         _segmenter = SubjectSegmentation.getClient(options)
     return _segmenter
