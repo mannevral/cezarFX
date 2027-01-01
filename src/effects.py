@@ -294,13 +294,14 @@ def run(effect_id, backend, source, mask=None):
     profile, level = filters.split_id(effect_id)
     return _ENGINES[profile.engine](backend, source, profile.levels[level])
 
-def run_chain(steps, backend, source):
+def run_chain(steps, backend, source, portrait_mask=None):
     """Render an ordered list of (effect_id, repeat) steps in one source pass."""
     current = source
     try:
         for effect_id, repeat in steps:
             for _ in range(max(1, min(12, int(repeat)))):
-                output = run(effect_id, backend, current)
+                mask = portrait_mask if effect_id.startswith("portrait_ai:") else None
+                output = run(effect_id, backend, current, mask)
                 if current is not source and current is not output:
                     backend.release(current)
                 current = output
