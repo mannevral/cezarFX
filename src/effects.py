@@ -188,6 +188,36 @@ def portrait(backend, source, strength):
         blurred.release()
 
 
+def portrait_ai(backend, source, strength, mask=None):
+    """Blur only pixels outside the on-device ML Kit foreground mask."""
+    import portrait_ai as segmentation
+    width, height = backend.size(source)
+    amount = max(0.0, min(1.0, float(strength)))
+    if amount <= 0.001:
+        return backend.resize(source, width, height, True), mask
+    owned_mask = mask is None
+    if mask is None:
+        mask = segmentation.segment(source)
+    blurred = _Chain(backend, source)
+    try:
+        small_w, small_h = max(2, width // 2), max(2, height // 2)
+        blurred.downscale(small_w, small_h)
+        radius = 0.045 + 0.115 * amount
+        _blur(backend, blurred, radius)
+        _blur(backend, blurred, radius * 0.8)
+        blurred.to(backend.resize(blurred.image, width, height, True))
+        output = backend.shade(
+            shaders.PORTRAIT_AI, [source, blurred.image, mask],
+            {"uFeather": (0.18, amount)}, width, height)
+        return output, mask
+    except BaseException:
+        if owned_mask and mask is not None and not mask.isRecycled():
+            mask.recycle()
+        raise
+    finally:
+        blurred.release()
+
+
 # ---- upscale ----
 
 def upscale_size(width, height):
@@ -245,7 +275,14 @@ def neural(backend, source, p):
 _ENGINES = {"neural": neural, "y2k": y2k, "vibe": vibe, "grade": grade, "upscale": upscale}
 
 
-def run(effect_id, backend, source):
+def run(effect_id, backend, source, mask=None):
+    if effect_id.startswith("portrait_ai:"):
+        try:
+            strength = float(effect_id.split(":", 1)[1])
+        except (TypeError, ValueError):
+            raise ValueError("invalid AI Portrait strength")
+        output, _mask = portrait_ai(backend, source, strength, mask)
+        return output
     if effect_id.startswith("portrait:"):
         try:
             strength = float(effect_id.split(":", 1)[1])
