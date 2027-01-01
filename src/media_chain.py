@@ -12,11 +12,12 @@ CODE_BASE = 5000000
 CHAIN_BASE = 7000000
 AUDIO_CHAIN_BASE = 1000000
 MAX_CHAIN_STEPS = 2
-MAX_AUDIO_CHAIN_STEPS = 5
+MAX_AUDIO_CHAIN_STEPS = 1
 MAX_VIDEO_CHAIN_STEPS = 4
 SECOND_VIDEO_CHAIN_BASE = 12000000
 AUDIO_CHAIN_V2_BASE = 2000000
 MAX_REPEAT = 12
+MAX_AUDIO_LEVEL = 5
 
 
 def _video_effects():
@@ -38,6 +39,11 @@ if len(EFFECT_BY_CODE) != len(VIDEO_EFFECT_IDS):
     raise ValueError("visual effect code collision")
 CODE_BY_EFFECT = {effect: code for code, effect in EFFECT_BY_CODE.items()}
 
+LEGACY_AUDIO_EFFECT_IDS = (
+    "telephone", "radio", "bad_mic", "muffled", "underwater", "megaphone",
+    "bitcrush", "lofi", "overdrive", "static", "robot", "echo", "small_room",
+    "cave", "vinyl", "voice_feminine", "voice_masculine", "voice_child", "voice_deep",
+)
 AUDIO_EFFECT_IDS = tuple(audio_fx.PRESETS)
 AUDIO_EFFECT_INDEX = {effect: index + 1 for index, effect in enumerate(AUDIO_EFFECT_IDS)}
 
@@ -132,16 +138,21 @@ def decode_video_chain_parts(first_value, second_value=0.15):
 
 
 def encode_audio_chain(chain):
-    """Pack up to five audio steps into three exactly representable float fields."""
-    steps = _steps(chain, MAX_AUDIO_CHAIN_STEPS)
+    """Pack one audio preset and its 1..5 intensity grade into float-safe fields."""
+    steps = tuple((str(effect), max(1, min(MAX_AUDIO_LEVEL, int(level))))
+                  for effect, level in chain)
+    if len(steps) > MAX_AUDIO_CHAIN_STEPS:
+        raise ValueError("Audio FX supports one effect at a time")
     if not steps:
         return 0.35, 0.5, 0.5
     payload = len(steps)
     shift = 3
-    for effect, repeat in steps:
+    for effect, level in steps:
+        if effect not in AUDIO_EFFECT_INDEX:
+            raise ValueError("unknown audio effect: " + effect)
         payload |= AUDIO_EFFECT_INDEX[effect] << shift
         shift += 5
-        payload |= (repeat - 1) << shift
+        payload |= (level - 1) << shift
         shift += 4
     chunks = (payload & 0xffff, (payload >> 16) & 0xffff, (payload >> 32) & 0xffff)
     return (float(AUDIO_CHAIN_V2_BASE + chunks[0]),
@@ -165,7 +176,7 @@ def decode_audio_chain(value, point=None):
             shift += 5
             repeat = ((payload >> shift) & 0x0f) + 1
             shift += 4
-            if index < 1 or index > len(AUDIO_EFFECT_IDS):
+            if index < 1 or index > len(AUDIO_EFFECT_IDS) or repeat > MAX_AUDIO_LEVEL:
                 return ()
             result.append((AUDIO_EFFECT_IDS[index - 1], repeat))
         return tuple(result)
@@ -178,11 +189,11 @@ def decode_audio_chain(value, point=None):
     first_repeat = ((payload >> 9) & 0x0f) + 1
     second_index = (payload >> 4) & 0x1f
     second_repeat = (payload & 0x0f) + 1
-    if first_index < 1 or first_index > len(AUDIO_EFFECT_IDS):
+    if first_index < 1 or first_index > len(LEGACY_AUDIO_EFFECT_IDS):
         return ()
-    result = [(AUDIO_EFFECT_IDS[first_index - 1], first_repeat)]
+    result = [(LEGACY_AUDIO_EFFECT_IDS[first_index - 1], max(1, min(MAX_AUDIO_LEVEL, first_repeat)))]
     if second_index:
-        if second_index > len(AUDIO_EFFECT_IDS):
+        if second_index > len(LEGACY_AUDIO_EFFECT_IDS):
             return ()
-        result.append((AUDIO_EFFECT_IDS[second_index - 1], second_repeat))
+        result.append((LEGACY_AUDIO_EFFECT_IDS[second_index - 1], max(1, min(MAX_AUDIO_LEVEL, second_repeat))))
     return tuple(result)
