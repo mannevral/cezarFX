@@ -17,31 +17,21 @@ LIST_HEIGHT_DP = 360
 MAX_REPEAT = 12
 
 SeekListener = jclass("android.widget.SeekBar$OnSeekBarChangeListener")
-DialogClickListener = jclass("android.content.DialogInterface$OnClickListener")
-
-
-class _DialogClickListener(dynamic_proxy(DialogClickListener)):
-    def __init__(self, callback):
-        super().__init__()
-        self.callback = callback
-
-    def onClick(self, dialog, which):
-        if self.callback is not None:
-            self.callback()
 
 
 class _PortraitSeekListener(dynamic_proxy(SeekListener)):
-    def __init__(self, label, value, on_preview):
+    def __init__(self, label, value, on_preview, mode):
         super().__init__()
         self.label = label
         self.value = value
         self.on_preview = on_preview
+        self.mode = mode
 
     def onProgressChanged(self, seek, progress, from_user):
         self.value[0] = max(0.0, min(1.0, float(progress) / 100.0))
         self.label.setText("BOKEH %.2f" % self.value[0])
         if from_user and self.on_preview is not None:
-            self.on_preview(self.value[0])
+            self.on_preview(self.value[0], self.mode)
 
     def onStartTrackingTouch(self, seek):
         pass
@@ -63,6 +53,7 @@ class FxMenu:
                  active_chain=None, on_pick_chain=None,
                  active_audio_chain=None, on_pick_audio_chain=None,
                  max_chain_steps=None, multi=False, on_toggle_multi=None,
+                 portrait_mode="lite", portrait_strength=0.65,
                  on_portrait_preview=None, on_portrait_apply=None,
                  on_portrait_cancel=None, on_portrait_unavailable=None):
         self.on_pick = on_pick
@@ -73,11 +64,14 @@ class FxMenu:
         self.audio_page = None
         self.active = active_effect
         self.active_profile, _, self.active_level = (active_effect or "").partition(":")
+        self.portrait_mode = "ai" if portrait_mode == "ai" else "lite"
         try:
-            self.portrait_strength = (max(0.0, min(1.0, float(self.active_level)))
-                                      if self.active_profile == "portrait" else 0.65)
+            self.portrait_strength = max(0.0, min(1.0, float(portrait_strength)))
         except (TypeError, ValueError):
             self.portrait_strength = 0.65
+        self.portrait_page = None
+        self.portrait_slider_page = None
+        self.portrait_value = [self.portrait_strength]
         self.is_video = bool(is_video)
         self.max_chain_steps = int(max_chain_steps if max_chain_steps is not None
                                    else (4 if self.is_video else 999))
@@ -229,50 +223,64 @@ class FxMenu:
     def _portrait_page(self):
         page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(220))
         page.setDismissWithButtons(False)
+        self.portrait_page = page
         page.add(_icon("ic_ab_back"), "Портрет", R(lambda: self._swipe().closeForeground()))
         page.addGap()
-        page.add(0, ("✓ " if self.active_profile == "portrait" else "") +
-                 "Portrait Lite  ·  BOKEH %.2f" % self.portrait_strength,
-                 R(self._show_portrait_slider))
-        page.add(0, "AI Portrait  ·  модель не подключена",
-                 R(lambda: self.on_portrait_unavailable()
-                   if self.on_portrait_unavailable is not None else None))
+        page.addChecked(self.portrait_mode == "lite", "Portrait Lite  ·  BOKEH %.2f" % self.portrait_strength,
+                        R(lambda: self._open_portrait_slider("lite")))
+        page.addChecked(self.portrait_mode == "ai", "AI Portrait  ·  BOKEH %.2f" % self.portrait_strength,
+                        R(lambda: self._open_portrait_slider("ai")))
         return page
 
-    def _show_portrait_slider(self):
-        context = self.container.getContext()
+    def _open_portrait_slider(self, mode):
+        self.portrait_mode = "ai" if mode == "ai" else "lite"
+        self.portrait_value[0] = self.portrait_strength
+        if self.portrait_slider_page is None:
+            self.portrait_slider_page = self.options.makeSwipeback()
+            self.portrait_slider_page.setDismissWithButtons(False)
+        else:
+            self.portrait_slider_page.getLinearLayout().removeAllViews()
+        page = self.portrait_slider_page
+        title = "AI Portrait" if self.portrait_mode == "ai" else "Portrait Lite"
+        page.add(_icon("ic_ab_back"), title, R(self._portrait_back))
+        page.addGap()
         LinearLayout = jclass("android.widget.LinearLayout")
         TextView = jclass("android.widget.TextView")
         SeekBar = jclass("android.widget.SeekBar")
-        Builder = jclass("android.app.AlertDialog$Builder")
         LayoutParams = jclass("android.widget.LinearLayout$LayoutParams")
-        layout = LinearLayout(context)
-        layout.setOrientation(LinearLayout.VERTICAL)
-        padding = AndroidUtilities.dp(20)
-        layout.setPadding(padding, padding, padding, padding)
-        value = [self.portrait_strength]
+        context = self.container.getContext()
+        panel = LinearLayout(context)
+        panel.setOrientation(LinearLayout.VERTICAL)
+        padding = AndroidUtilities.dp(14)
+        panel.setPadding(padding, padding, padding, padding)
         label = TextView(context)
-        label.setText("BOKEH %.2f" % value[0])
+        label.setText("BOKEH %.2f" % self.portrait_value[0])
         label.setTextSize(14.0)
-        layout.addView(label, LayoutParams(-1, -2))
+        panel.addView(label, LayoutParams(-1, -2))
         seek = SeekBar(context)
         seek.setMax(100)
-        seek.setProgress(int(round(value[0] * 100)))
-        layout.addView(seek, LayoutParams(-1, -2))
-        seek.setOnSeekBarChangeListener(
-            _PortraitSeekListener(label, value, self.on_portrait_preview))
+        seek.setProgress(int(round(self.portrait_value[0] * 100)))
+        panel.addView(seek, LayoutParams(-1, -2))
+        seek.setOnSeekBarChangeListener(_PortraitSeekListener(
+            label, self.portrait_value, self.on_portrait_preview, self.portrait_mode))
+        page.addView(panel)
+        page.addGap()
+        page.add(0, "Применить", R(self._apply_portrait))
+        page.add(0, "Назад", R(self._portrait_back))
         if self.on_portrait_preview is not None:
-            self.on_portrait_preview(value[0])
-        builder = Builder(context)
-        builder.setTitle("Portrait Lite")
-        builder.setView(layout)
-        builder.setPositiveButton("Применить", _DialogClickListener(
-            lambda: self.on_portrait_apply(value[0])
-            if self.on_portrait_apply is not None else None))
-        builder.setNegativeButton("Отмена", _DialogClickListener(
-            lambda: self.on_portrait_cancel()
-            if self.on_portrait_cancel is not None else None))
-        builder.show()
+            self.on_portrait_preview(self.portrait_value[0], self.portrait_mode)
+        self._switch(page)
+
+    def _apply_portrait(self):
+        self.options.dismiss()
+        if self.on_portrait_apply is not None:
+            self.on_portrait_apply(self.portrait_value[0], self.portrait_mode)
+
+    def _portrait_back(self):
+        if self.on_portrait_cancel is not None:
+            self.on_portrait_cancel()
+        if self.portrait_page is not None:
+            self._switch(self.portrait_page)
 
     def _audio_levels(self):
         if self.audio_page is None:
