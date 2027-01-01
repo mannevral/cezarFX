@@ -46,10 +46,9 @@ class _Failure(dynamic_proxy(OnFailureListener)):
 def _client():
     global _segmenter
     if _segmenter is None:
-        options = (SubjectSegmenterOptions.Builder()
-                   .enableForegroundBitmap()
-                   .enableForegroundConfidenceMask()
-                   .build())
+        # This bundled ML Kit version exposes foreground bitmap output only.
+        # enableForegroundConfidenceMask() is absent and crashes on Builder.
+        options = SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
         _segmenter = SubjectSegmentation.getClient(options)
     return _segmenter
 
