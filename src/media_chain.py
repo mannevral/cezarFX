@@ -11,9 +11,11 @@ import filters
 CODE_BASE = 5000000
 CHAIN_BASE = 7000000
 AUDIO_CHAIN_BASE = 1000000
-MAX_CHAIN_STEPS = 2
+MAX_CHAIN_STEPS = 5
+MAX_AUDIO_CHAIN_STEPS = 5
 MAX_VIDEO_CHAIN_STEPS = 4
 SECOND_VIDEO_CHAIN_BASE = 12000000
+AUDIO_CHAIN_V2_BASE = 2000000
 MAX_REPEAT = 12
 
 
@@ -130,19 +132,45 @@ def decode_video_chain_parts(first_value, second_value=0.15):
 
 
 def encode_audio_chain(chain):
-    steps = _steps(chain)
+    """Pack up to five audio steps into three exactly representable float fields."""
+    steps = _steps(chain, MAX_AUDIO_CHAIN_STEPS)
     if not steps:
-        return 0.35
-    first, first_repeat = steps[0]
-    second, second_repeat = steps[1] if len(steps) == 2 else (None, 1)
-    payload = (AUDIO_EFFECT_INDEX[first] << 13) | ((first_repeat - 1) << 9)
-    if second is not None:
-        payload |= (AUDIO_EFFECT_INDEX[second] << 4) | (second_repeat - 1)
-    return float(AUDIO_CHAIN_BASE + payload)
+        return 0.35, 0.5, 0.5
+    payload = len(steps)
+    shift = 3
+    for effect, repeat in steps:
+        payload |= AUDIO_EFFECT_INDEX[effect] << shift
+        shift += 5
+        payload |= (repeat - 1) << shift
+        shift += 4
+    chunks = (payload & 0xffff, (payload >> 16) & 0xffff, (payload >> 32) & 0xffff)
+    return (float(AUDIO_CHAIN_V2_BASE + chunks[0]),
+            float(chunks[1]), float(chunks[2]))
 
-
-def decode_audio_chain(value):
+def decode_audio_chain(value, point=None):
     code = int(value)
+    if code >= AUDIO_CHAIN_V2_BASE:
+        if point is None:
+            return ()
+        payload = ((code - AUDIO_CHAIN_V2_BASE)
+                   | (int(point.x) << 16)
+                   | (int(point.y) << 32))
+        count = payload & 0x7
+        if count < 1 or count > MAX_AUDIO_CHAIN_STEPS:
+            return ()
+        result = []
+        shift = 3
+        for _ in range(count):
+            index = (payload >> shift) & 0x1f
+            shift += 5
+            repeat = ((payload >> shift) & 0x0f) + 1
+            shift += 4
+            if index < 1 or index > len(AUDIO_EFFECT_IDS):
+                return ()
+            result.append((AUDIO_EFFECT_IDS[index - 1], repeat))
+        return tuple(result)
+
+    # Backward compatibility with 2.4.x / 2.5.0 two-effect encoding.
     payload = code - AUDIO_CHAIN_BASE
     if payload < 0:
         return ()
