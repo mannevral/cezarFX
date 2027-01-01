@@ -34,6 +34,23 @@ PRESETS = {
 }
 
 
+def _lcg_advance(seed, steps):
+    """Jump the deterministic 31-bit noise generator forward without iterating."""
+    modulus = 0x80000000
+    multiplier, increment = 1103515245, 12345
+    acc_multiplier, acc_increment = 1, 0
+    current_multiplier, current_increment = multiplier, increment
+    steps = max(0, int(steps))
+    while steps:
+        if steps & 1:
+            acc_multiplier = (acc_multiplier * current_multiplier) % modulus
+            acc_increment = (acc_increment * current_multiplier + current_increment) % modulus
+        current_increment = (current_multiplier + 1) * current_increment % modulus
+        current_multiplier = current_multiplier * current_multiplier % modulus
+        steps >>= 1
+    return (acc_multiplier * (int(seed) & 0x7fffffff) + acc_increment) % modulus
+
+
 def _clamp(value):
     return max(-32768, min(32767, int(value)))
 
@@ -255,7 +272,17 @@ class AudioStreamProcessor:
         self.input_gain = 1.0
         self.total_frames = 0
         self.history = b""
-        self.history_frames = min(self.sample_rate // 2, 22050)
+        context = 0.0
+        for effect_id, _repeat in self.chain:
+            context = max(context, {
+                "telephone": 0.06, "radio": 0.06, "bad_mic": 0.06,
+                "muffled": 0.06, "underwater": 0.06, "megaphone": 0.06,
+                "robot": 0.04, "echo": 0.42, "small_room": 0.26,
+                "cave": 0.42, "voice_feminine": 0.10,
+                "voice_masculine": 0.10, "voice_child": 0.10,
+                "voice_deep": 0.10,
+            }.get(effect_id, 0.0))
+        self.history_frames = min(int(self.sample_rate * context), 18522)
 
     def process_pcm(self, pcm):
         if not self.chain or not pcm:
@@ -275,7 +302,10 @@ class AudioStreamProcessor:
             result = apply_effect(
                 result, self.sample_rate, self.channels, effect_id,
                 intensity=1.0, repeat=repeat,
-                seed=self.seed + history_start + index * 7919)
-        self.history = (self.history + pcm)[-self.history_frames * frame_bytes:]
+                seed=_lcg_advance(self.seed + index * 7919, history_start))
+        if self.history_frames:
+            self.history = (self.history + pcm)[-self.history_frames * frame_bytes:]
+        else:
+            self.history = b""
         self.total_frames += frames
         return result[-len(pcm):]
