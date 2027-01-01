@@ -38,7 +38,6 @@ def decode_chain(value):
 def apply_photo_chain(engine, backend, source, steps):
     """Apply ordered image effects; each pass consumes the previous output."""
     current = source
-    owned = []
     try:
         for step in normalize_chain(steps):
             for _ in range(step.repeat):
@@ -46,12 +45,10 @@ def apply_photo_chain(engine, backend, source, steps):
                 if current is not source and current is not output:
                     backend.release(current)
                 current = output
-                owned.append(output)
         return current
     except BaseException:
-        for image in owned:
-            if image is not current:
-                backend.release(image)
+        if current is not source:
+            backend.release(current)
         raise
 
 def apply_audio_chain(engine, pcm, sample_rate, channels, steps):
