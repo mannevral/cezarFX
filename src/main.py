@@ -28,7 +28,6 @@ def call_private(obj, name, *args):
     raise RuntimeError("в этой сборке нет метода " + name)
 
 
-AudioPcmListener = jclass("org.telegram.ui.Components.VideoPlayer$AudioPcmListener")
 AudioVisualizerDelegate = jclass("org.telegram.ui.Components.VideoPlayer$AudioVisualizerDelegate")
 ByteOrder = jclass("java.nio.ByteOrder")
 
@@ -41,9 +40,8 @@ class _NoopAudioVisualizer(dynamic_proxy(AudioVisualizerDelegate)):
         return False
 
 
-class _LiveAudioPcmListener(dynamic_proxy(AudioPcmListener)):
+class _LiveAudioProcessor:
     def __init__(self, plugin):
-        super().__init__()
         self.plugin = plugin
         self.sample_rate = 0
         self.channels = 0
@@ -51,7 +49,7 @@ class _LiveAudioPcmListener(dynamic_proxy(AudioPcmListener)):
         self.chain = ()
         self.processor = None
 
-    def onPcmFlush(self, sample_rate, channel_count, encoding):
+    def flush(self, sample_rate, channel_count, encoding):
         self.sample_rate = int(sample_rate)
         self.channels = int(channel_count)
         self.encoding = int(encoding)
@@ -60,7 +58,7 @@ class _LiveAudioPcmListener(dynamic_proxy(AudioPcmListener)):
         self.plugin.log("Live Audio FX PCM: %d Hz, %d ch, encoding %d" %
                         (self.sample_rate, self.channels, self.encoding))
 
-    def onPcm(self, buffer):
+    def handle_buffer(self, buffer):
         try:
             chain = self.plugin._live_audio_chain()
             if chain != self.chain:
@@ -110,7 +108,7 @@ class CezarImageFx(BasePlugin):
         self.audio_pending = {}
         self.audio_active_pending = None
         self.live_audio_visualizer = _NoopAudioVisualizer()
-        self.live_audio_listener = _LiveAudioPcmListener(self)
+        self.live_audio_processor = _LiveAudioProcessor(self)
         self.menu_multi = {}
         self.audio_chain_overrides = {}
         self.portrait_cache = OrderedDict()
@@ -136,6 +134,10 @@ class CezarImageFx(BasePlugin):
             (viewer, "preparePlayer", dict(before=self._before_prepare_player)),
             (jclass("org.telegram.ui.Components.VideoPlayer"), "ensurePlayerCreated",
              dict(before=self._before_video_player_create)),
+            (jclass("org.telegram.ui.Components.VideoPlayer$VisualizerBufferSink"), "flush",
+             dict(after=self._after_live_audio_flush)),
+            (jclass("org.telegram.ui.Components.VideoPlayer$VisualizerBufferSink"), "handleBuffer",
+             dict(before=self._before_live_audio_buffer)),
             (viewer, "switchToEditMode", dict(before=self._before_edit_mode,
                                               after=self._after_edit_mode)),
             (state, "reset", dict(before=self._before_reset)),
@@ -230,9 +232,21 @@ class CezarImageFx(BasePlugin):
             if get_private_field(player, "player") is not None:
                 return
             player.setAudioVisualizerDelegate(self.live_audio_visualizer)
-            player.setAudioPcmListener(self.live_audio_listener)
         except Exception:
             self.log("Live Audio FX listener unavailable: " + traceback.format_exc())
+
+    def _after_live_audio_flush(self, param):
+        try:
+            self.live_audio_processor.flush(param.args[0], param.args[1], param.args[2])
+        except Exception:
+            self.log("Live Audio FX format hook failed: " + traceback.format_exc())
+
+    def _before_live_audio_buffer(self, param):
+        try:
+            if param.args:
+                self.live_audio_processor.handle_buffer(param.args[0])
+        except Exception:
+            self.log("Live Audio FX buffer hook failed: " + traceback.format_exc())
 
     def _live_audio_chain(self):
         viewer = self.viewer
