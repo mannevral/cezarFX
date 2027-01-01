@@ -43,10 +43,23 @@ class _Failure(dynamic_proxy(OnFailureListener)):
         self.latch.countDown()
 
 
+def _invoke(target, name, *args):
+    """Invoke a Java method with explicit reflection varargs arrays.
+
+    PyJNIus does not reliably expand Java reflection's varargs parameters when
+    they are omitted. Passing Class[] and Object[] explicitly avoids that
+    bridge mismatch for both zero-argument and overloaded methods.
+    """
+    Class = jclass("java.lang.Class")
+    Object = jclass("java.lang.Object")
+    parameter_types = jarray(Class)([arg.getClass() for arg in args])
+    arguments = jarray(Object)(list(args))
+    method = target.getClass().getMethod(name, parameter_types)
+    return method.invoke(target, arguments)
+
+
 def _invoke_noarg(target, name):
-    """Call a Java no-argument method through reflection, not bridge attributes."""
-    method = target.getClass().getMethod(name)
-    return method.invoke(target)
+    return _invoke(target, name)
 
 
 def _build_options():
@@ -70,9 +83,7 @@ def _build_options():
         subject_builder = SubjectResultOptions.Builder()
         _invoke_noarg(subject_builder, "enableSubjectBitmap")
         subject_options = _invoke_noarg(subject_builder, "build")
-        builder.getClass().getMethod(
-            "enableMultipleSubjects", subject_options.getClass()
-        ).invoke(builder, subject_options)
+        _invoke(builder, "enableMultipleSubjects", subject_options)
         enabled.append("enableMultipleSubjects(enableSubjectBitmap)")
     except Exception as error:
         failures.append("enableMultipleSubjects: " + str(error))
@@ -102,7 +113,7 @@ def _result_bitmap(value, width, height):
     # only a confidence-mask getter, so try both documented spellings.
     for name in ("getForegroundBitmap",):
         try:
-            bitmap = result_class.getMethod(name).invoke(value)
+            bitmap = _invoke(value, name)
             if bitmap is not None:
                 return bitmap
         except Exception as error:
@@ -111,7 +122,7 @@ def _result_bitmap(value, width, height):
     confidence = None
     for name in ("getForegroundConfidenceMask", "getForegroundMask"):
         try:
-            confidence = result_class.getMethod(name).invoke(value)
+            confidence = _invoke(value, name)
             if confidence is not None:
                 break
         except Exception as error:
@@ -120,7 +131,7 @@ def _result_bitmap(value, width, height):
         # Last fallback: compose the individually masked subject bitmaps into
         # a full-size transparent foreground canvas.
         try:
-            subjects = result_class.getMethod("getSubjects").invoke(value)
+            subjects = _invoke(value, "getSubjects")
             subject_count = int(subjects.size())
             if subject_count > 0:
                 output = Bitmap.createBitmap(int(width), int(height), BitmapConfig.ARGB_8888)
@@ -148,9 +159,9 @@ def _result_bitmap(value, width, height):
     try:
         mask_class = confidence.getClass()
         if mask_class.getName().endswith("SegmentationMask"):
-            mask_width = int(mask_class.getMethod("getWidth").invoke(confidence))
-            mask_height = int(mask_class.getMethod("getHeight").invoke(confidence))
-            confidence = mask_class.getMethod("getBuffer").invoke(confidence)
+            mask_width = int(_invoke(confidence, "getWidth"))
+            mask_height = int(_invoke(confidence, "getHeight"))
+            confidence = _invoke(confidence, "getBuffer")
     except Exception:
         pass
 
