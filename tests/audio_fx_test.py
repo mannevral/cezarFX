@@ -28,6 +28,13 @@ class AudioFxTest(unittest.TestCase):
                                      [("telephone", 0.8, 1), ("echo", 0.5, 2)])
         self.assertEqual(len(source), len(chain))
 
+    def test_repeat_limit_includes_twelve(self):
+        source = self.tone()
+        eight = audio_fx.apply_effect(source, 16000, 1, "telephone", repeat=8)
+        twelve = audio_fx.apply_effect(source, 16000, 1, "telephone", repeat=12)
+        self.assertEqual(len(source), len(twelve))
+        self.assertNotEqual(eight, twelve)
+
     def test_stereo_frame_alignment(self):
         source = struct.pack("<8h", 100, -100, 200, -200, 300, -300, 400, -400)
         output = audio_fx.apply_effect(source, 16000, 2, "radio")
