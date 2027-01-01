@@ -302,64 +302,50 @@ class FxMenu:
         page.add(_icon("ic_ab_back"), "Audio FX", R(lambda: self._swipe().closeForeground()))
         page.addGap()
         labels = {
-            "telephone": "Телефонная полоса", "radio": "Радио / рация",
-            "bad_mic": "Плохой микрофон", "muffled": "За стеной",
-            "underwater": "Под водой", "megaphone": "Мегафон",
-            "bitcrush": "8-bit / Bitcrush", "lofi": "Lo-Fi / низкий битрейт",
-            "overdrive": "Перегрузка", "static": "Треск и помехи",
-            "robot": "Робот", "echo": "Эхо", "small_room": "Маленькая комната",
-            "cave": "Пещера / реверберация", "vinyl": "Винил",
-            "voice_feminine": "Голос: женский", "voice_masculine": "Голос: мужской",
-            "voice_child": "Голос: детский", "voice_deep": "Голос: глубокий",
+            "telephone": "Телефон",
+            "shakal": "Шакал звука · мемный цифровой развал",
         }
+        active_id = self.audio_chain[0][0] if self.audio_chain else None
+        active_level = self.audio_chain[0][1] if self.audio_chain else 3
         for effect_id in audio_fx.PRESETS:
-            selected, repeat = self._audio_step(effect_id)
-            title = labels.get(effect_id, audio_fx.PRESETS[effect_id])
-            if selected:
-                title += "  ×%d" % repeat
-            page.addChecked(selected, title, R(lambda key=effect_id: self._toggle_audio_step(key)))
-            if selected:
-                page.add(0, "−", R(lambda key=effect_id: self._bump_audio(key, -1)))
-                page.add(0, "+", R(lambda key=effect_id: self._bump_audio(key, 1)))
+            selected = effect_id == active_id
+            page.addChecked(selected, labels.get(effect_id, audio_fx.PRESETS[effect_id]),
+                            R(lambda key=effect_id: self._select_audio_effect(key)))
+        if active_id is not None:
+            page.addGap()
+            page.add(0, "Интенсивность: %d/5" % active_level, R(lambda: None))
+            grades = ("Едва заметно", "Слабо", "Средне", "Сильно", "Максимум")
+            for level, description in enumerate(grades, 1):
+                page.addChecked(active_level == level,
+                                "%d · %s" % (level, description),
+                                R(lambda value=level: self._set_audio_level(value)))
         page.addGap()
-        page.add(0, "Применить Audio FX (%d/%d)" % (len(self.audio_chain), audio_fx.MAX_AUDIO_CHAIN_STEPS), R(self._apply_audio_chain))
-        page.add(0, "Сбросить Audio FX", R(self._clear_audio_chain))
+        page.add(0, "Применить" if self.audio_chain else "Сбросить Audio FX",
+                 R(self._apply_audio_chain if self.audio_chain else self._clear_audio_chain))
+        if self.audio_chain:
+            page.add(0, "Отключить эффект", R(self._clear_audio_chain))
         return page
 
-    def _audio_step(self, effect_id):
-        for key, repeat in self.audio_chain:
-            if key == effect_id:
-                return True, repeat
-        return False, 0
-
-    def _notify_audio_chain(self):
-        if self.on_pick_audio_chain is not None:
-            self.on_pick_audio_chain(tuple((key, repeat) for key, repeat in self.audio_chain))
-
-    def _toggle_audio_step(self, effect_id):
-        selected, _ = self._audio_step(effect_id)
-        if selected:
-            self.audio_chain = [step for step in self.audio_chain if step[0] != effect_id]
-        elif len(self.audio_chain) < audio_fx.MAX_AUDIO_CHAIN_STEPS:
-            self.audio_chain.append([effect_id, 1])
-        self._notify_audio_chain()
+    def _select_audio_effect(self, effect_id):
+        if self.audio_chain and self.audio_chain[0][0] == effect_id:
+            self.audio_chain = []
+        else:
+            self.audio_chain = [[effect_id, 3]]
         self._audio_levels()
 
-    def _bump_audio(self, effect_id, delta):
-        self.audio_chain = [[key, max(1, min(MAX_REPEAT, repeat + delta)) if key == effect_id else repeat]
-                            for key, repeat in self.audio_chain]
-        self._notify_audio_chain()
+    def _set_audio_level(self, level):
+        if self.audio_chain:
+            self.audio_chain[0][1] = max(1, min(5, int(level)))
         self._audio_levels()
 
     def _clear_audio_chain(self):
         self.audio_chain = []
-        self._notify_audio_chain()
         self._audio_levels()
 
     def _apply_audio_chain(self):
         self.options.dismiss()
         if self.on_pick_audio_chain is not None:
-            self.on_pick_audio_chain(tuple((key, repeat) for key, repeat in self.audio_chain))
+            self.on_pick_audio_chain(tuple((key, level) for key, level in self.audio_chain))
     def _from_root(self, page):
         self.options.openSwipeback(page)
 
