@@ -1,7 +1,8 @@
+import struct
 import threading
 import traceback
 
-from java import jclass, jfloat
+from java import jclass, jfloat, jshort
 
 from android_utils import OnClickListener, run_on_ui_thread
 from base_plugin import BasePlugin
@@ -36,6 +37,9 @@ class CezarImageFx(BasePlugin):
         self.editor = editor
         self.menu_module = menu
         self.video = video
+        self.audio_fx = video.audio_fx
+        self.audio_sessions = {}
+        self.audio_pending = {}
         self.frames = video.FrameHook(self.log, self._video_failed)
         self.viewer = None
         self.records = {}
@@ -53,6 +57,12 @@ class CezarImageFx(BasePlugin):
             (state, "reset", dict(before=self._before_reset)),
             (state, "resetEdit", dict(before=self._before_reset)),
             (jclass(FILTER_SHADERS), "drawBlurPass", dict(after=self.frames.after_blur_pass)),
+            (jclass("org.telegram.messenger.MediaController"), "convertVideo",
+             dict(before=self._before_convert_video, after=self._after_convert_video)),
+            (jclass("org.telegram.messenger.video.AudioRecoder"), "mix",
+             dict(after=self._after_audio_mix)),
+            (jclass("org.telegram.messenger.video.AudioRecoder"), "release",
+             dict(after=self._after_audio_release)),
         )
         for clazz, name, callbacks in hooks:
             if not self.hook_all_methods(clazz, name, **callbacks):
@@ -142,6 +152,58 @@ class CezarImageFx(BasePlugin):
             if record is not None and record.hd_before is not None:
                 entry.highQuality = record.hd_before
 
+    def _thread_id(self):
+        return int(jclass("java.lang.Thread").currentThread().getId())
+
+    def _before_convert_video(self, param):
+        try:
+            if not param.args:
+                return
+            message = param.args[0]
+            info = get_private_field(message, "videoEditedInfo")
+            state = get_private_field(info, "filterState") if info is not None else None
+            chain = self.video.audio_chain_of(state)
+            if chain:
+                self.audio_pending[self._thread_id()] = chain
+        except Exception:
+            self.log(traceback.format_exc())
+
+    def _after_convert_video(self, param):
+        self.audio_pending.pop(self._thread_id(), None)
+
+    def _after_audio_mix(self, param):
+        try:
+            recorder = param.thisObject
+            identity = int(jclass("java.lang.System").identityHashCode(recorder))
+            processor = self.audio_sessions.get(identity)
+            if processor is None:
+                chain = self.audio_pending.pop(self._thread_id(), ())
+                if not chain:
+                    return
+                sample_rate = int(get_private_field(recorder, "sampleRate"))
+                channels = int(get_private_field(recorder, "channelCount"))
+                processor = self.audio_fx.AudioStreamProcessor(chain, sample_rate, channels)
+                self.audio_sessions[identity] = processor
+            buffer = param.args[0]
+            count = int(buffer.position())
+            if count <= 0:
+                return
+            samples = [int(buffer.get(index)) for index in range(count)]
+            pcm = struct.pack("<%dh" % count, *samples)
+            processed = processor.process_pcm(pcm)
+            values = struct.unpack("<%dh" % count, processed)
+            for index, value in enumerate(values):
+                buffer.put(index, jshort(value))
+        except Exception:
+            self.log("Audio FX PCM hook failed:\\n" + traceback.format_exc())
+
+    def _after_audio_release(self, param):
+        try:
+            identity = int(jclass("java.lang.System").identityHashCode(param.thisObject))
+            self.audio_sessions.pop(identity, None)
+        except Exception:
+            self.log(traceback.format_exc())
+
     # ---- button ----
 
     def _current_entry(self, viewer):
@@ -224,7 +286,10 @@ class CezarImageFx(BasePlugin):
                    and send_type not in (SELECT_TYPE_AVATAR, SELECT_TYPE_STICKER))
         button.setVisibility(0 if visible else 8)
         if visible:
-            self._tint(button, self._active_effect(entry) is not None)
+            active = self._active_effect(entry) is not None
+            if self._is_video(entry):
+                active = active or bool(self.video.audio_chain_of(entry.savedFilterState))
+            self._tint(button, active)
 
     def _tint(self, button, active):
         Theme = jclass("org.telegram.ui.ActionBar.Theme")
@@ -243,15 +308,20 @@ class CezarImageFx(BasePlugin):
                 return
             self.viewer = viewer
             record = self.records.get(self.editor.key_of(entry))
-            active_chain = (record.chain if record is not None and record.chain
-                            else ((record.effect, 1),) if record is not None and record.effect else ())
+            is_video = self._is_video(entry)
+            active_chain = (self.video.chain_of(entry.savedFilterState) if is_video else
+                            record.chain if record is not None and record.chain else
+                            ((record.effect, 1),) if record is not None and record.effect else ())
+            active_audio_chain = self.video.audio_chain_of(entry.savedFilterState) if is_video else ()
             self.menu_module.FxMenu(
                 get_private_field(viewer, "containerView"), self._button_for(viewer),
                 self._active_effect(entry),
                 lambda effect_id: self._start(viewer, effect_id),
-                is_video=self._is_video(entry),
+                is_video=is_video,
                 active_chain=active_chain,
-                on_pick_chain=lambda chain: self._start(viewer, chain)).show()
+                on_pick_chain=lambda chain: self._start(viewer, chain),
+                active_audio_chain=active_audio_chain,
+                on_pick_audio_chain=lambda chain: self._apply_video_audio_chain(viewer, entry, chain)).show()
         except Exception as error:
             self.log(traceback.format_exc())
             self._error(viewer, "ČEZAR FX: %s" % error)
@@ -314,10 +384,7 @@ class CezarImageFx(BasePlugin):
             if is_chain and not chain:
                 return
             if is_chain and self._is_video(entry):
-                if len(chain) != 1 or chain[0][1] != 1:
-                    self._error(viewer, "Множественная цепочка для видео пока не поддерживается")
-                    return
-                self._apply_video(viewer, entry, chain[0][0])
+                self._apply_video(viewer, entry, chain)
                 return
             if not is_chain and self._active_effect(entry) == effect_id:
                 return
@@ -370,34 +437,67 @@ class CezarImageFx(BasePlugin):
 
         threading.Thread(target=work, name="cezar-fx", daemon=True).start()
 
-    def _apply_video(self, viewer, entry, effect_id):
-        """Nothing is rendered here: the app does it while showing and sending the video."""
+    def _check_video_editable(self, viewer):
+        if (get_private_field(viewer, "bitrate") == -2
+                or not get_private_field(viewer, "videoConvertSupported")):
+            self._error(viewer, "ČEZAR FX: видео не перекодируется. Смените качество с «Оригинал»")
+            return False
+        if call_private(viewer, "getCurrentVideoEditedInfo") is None:
+            self._error(viewer, "ČEZAR FX: видео ещё загружается, попробуйте через секунду")
+            return False
         view = get_private_field(viewer, "videoTextureView")
         if not isinstance(view, jclass("org.telegram.ui.Components.VideoEditTextureView")):
             self._error(viewer, "ČEZAR FX: это видео нельзя редактировать")
-            return
-        if (get_private_field(viewer, "bitrate") == -2
-                or not get_private_field(viewer, "videoConvertSupported")):
-            # without re-encoding the file is sent as it is, effect and all lost
-            self._error(viewer, "ČEZAR FX: это видео не перекодируется. Если выбрано качество "
-                                "«Оригинал», смените его")
-            return
-        if call_private(viewer, "getCurrentVideoEditedInfo") is None:
-            self._error(viewer, "ČEZAR FX: видео ещё загружается, попробуйте через секунду")
-            return
-        edit_state = get_private_field(viewer, "editState")
-        current = get_private_field(edit_state, "savedFilterState") or entry.savedFilterState
-        state = self.video.with_effect(current, effect_id)
+            return False
+        return True
 
+    def _commit_video_state(self, viewer, entry, state, label):
+        edit_state = get_private_field(viewer, "editState")
         entry.savedFilterState = state
         set_private_field(edit_state, "savedFilterState", state)
         entry.isFiltered = state is not None
-        self.video.show_in_editor(view, state)
-        call_private(viewer, "updateVideoInfo")     # size estimate: now it re-encodes
+        self.video.show_in_editor(get_private_field(viewer, "videoTextureView"), state)
+        call_private(viewer, "updateVideoInfo")
         entry.editedInfo = call_private(viewer, "getCurrentVideoEditedInfo")
         self._select_current(viewer)
         self._update_button(viewer)
-        self.log("video: %s" % (effect_id or "removed"))
+        self.log(label)
+
+    def _apply_video(self, viewer, entry, chain):
+        """Apply one or two ordered visual effects to every rendered video frame."""
+        if not self._check_video_editable(viewer):
+            return
+        if isinstance(chain, str):
+            chain = ((chain, 1),)
+        try:
+            normalized = tuple((str(effect), max(1, min(12, int(repeat))))
+                               for effect, repeat in chain)
+            if len(normalized) > self.video.MAX_CHAIN_STEPS:
+                raise ValueError("видео поддерживает максимум два эффекта в цепочке")
+            edit_state = get_private_field(viewer, "editState")
+            current = get_private_field(edit_state, "savedFilterState") or entry.savedFilterState
+            state = self.video.with_chain(current, normalized)
+            self._commit_video_state(viewer, entry, state, "video visual chain: %s" % (normalized or "removed"))
+        except Exception as error:
+            self.log(traceback.format_exc())
+            self._error(viewer, "ČEZAR FX: " + str(error))
+
+    def _apply_video_audio_chain(self, viewer, entry, chain):
+        """Attach Audio FX metadata to the same serialized edit state used by export."""
+        if not self._check_video_editable(viewer):
+            return
+        try:
+            normalized = tuple((str(effect), max(1, min(12, int(repeat))))
+                               for effect, repeat in chain)
+            if len(normalized) > 2:
+                raise ValueError("Audio FX поддерживает максимум два эффекта в цепочке")
+            edit_state = get_private_field(viewer, "editState")
+            current = get_private_field(edit_state, "savedFilterState") or entry.savedFilterState
+            state = self.video.with_audio_chain(current, normalized)
+            self._commit_video_state(viewer, entry, state, "video Audio FX: %s" % (normalized or "removed"))
+        except Exception as error:
+            self.log(traceback.format_exc())
+            self._error(viewer, "Audio FX: " + str(error))
 
     def _reattach_video(self, viewer):
         try:
