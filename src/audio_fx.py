@@ -235,3 +235,43 @@ def apply_chain(pcm, sample_rate, channels, chain):
         result = apply_effect(result, sample_rate, channels, effect_id,
                               intensity=intensity, repeat=repeat)
     return result
+
+
+
+class AudioStreamProcessor:
+    """Chunk-safe PCM processor used after Telegram mixes decoded audio inputs.
+
+    A raw overlap window is retained so filters, echoes and reverbs have enough
+    pre-roll at each codec chunk boundary. Output duration and channel layout
+    are unchanged. The overlap is raw input, not already processed audio.
+    """
+
+    def __init__(self, chain, sample_rate=44100, channels=2, seed=19):
+        self.chain = tuple((str(effect), max(1, min(12, int(repeat))))
+                           for effect, repeat in chain)
+        self.sample_rate = int(sample_rate)
+        self.channels = int(channels)
+        self.seed = int(seed)
+        self.total_frames = 0
+        self.history = b""
+        self.history_frames = min(self.sample_rate // 2, 22050)
+
+    def process_pcm(self, pcm):
+        if not self.chain or not pcm:
+            return pcm
+        frame_bytes = 2 * self.channels
+        if len(pcm) % frame_bytes:
+            raise ValueError("PCM chunk ends in a partial audio frame")
+        frames = len(pcm) // frame_bytes
+        combined = self.history + pcm
+        history_frames = len(self.history) // frame_bytes
+        history_start = max(0, self.total_frames - history_frames)
+        result = combined
+        for index, (effect_id, repeat) in enumerate(self.chain):
+            result = apply_effect(
+                result, self.sample_rate, self.channels, effect_id,
+                intensity=1.0, repeat=repeat,
+                seed=self.seed + history_start + index * 7919)
+        self.history = (self.history + pcm)[-self.history_frames * frame_bytes:]
+        self.total_frames += frames
+        return result[-len(pcm):]
