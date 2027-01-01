@@ -114,6 +114,7 @@ class CezarImageFx(BasePlugin):
         self.portrait_cache = OrderedDict()
         self.portrait_generation = {}
         self.portrait_masks = {}
+        self.portrait_mask_events = {}
         self.portrait_settings = {}
         self.frames = video.FrameHook(self.log, self._video_failed)
         self.viewer = None
@@ -160,6 +161,9 @@ class CezarImageFx(BasePlugin):
         for mask in self.portrait_masks.values():
             if mask is not None and not mask.isRecycled():
                 mask.recycle()
+        for event in self.portrait_mask_events.values():
+            event.set()
+        self.portrait_mask_events.clear()
         self.portrait_masks.clear()
         self.portrait_settings.clear()
         self.portrait_generation.clear()
@@ -283,6 +287,9 @@ class CezarImageFx(BasePlugin):
             self.audio_chain_overrides.pop(entry_key, None)
             self.portrait_generation.pop(entry_key, None)
             self.portrait_settings.pop(entry_key, None)
+            event = self.portrait_mask_events.pop(entry_key, None)
+            if event is not None:
+                event.set()
             mask = self.portrait_masks.pop(entry_key, None)
             if mask is not None and not mask.isRecycled():
                 mask.recycle()
@@ -553,17 +560,35 @@ class CezarImageFx(BasePlugin):
             return
         record = self.records.get(entry_key)
         existing_mask = self.portrait_masks.get(entry_key) if mode == "ai" else None
+        mask_event = None
+        owns_mask_event = False
+        if mode == "ai" and existing_mask is None:
+            mask_event = self.portrait_mask_events.get(entry_key)
+            if mask_event is None:
+                mask_event = threading.Event()
+                self.portrait_mask_events[entry_key] = mask_event
+                owns_mask_event = True
 
         def work():
             bitmap = None
             mask = existing_mask
             failure = None
             try:
+                if mode == "ai" and mask is None and not owns_mask_event:
+                    mask_event.wait(90)
+                    mask = self.portrait_masks.get(entry_key)
                 bitmap, mask = self.editor.render_portrait_preview(
-                    entry, record, amount, mode, existing_mask)
+                    entry, record, amount, mode, mask)
+                if mask is not None and mode == "ai" and self.portrait_masks.get(entry_key) is None:
+                    self.portrait_masks[entry_key] = mask
             except BaseException as error:
                 failure = str(error) or type(error).__name__
                 self.log(traceback.format_exc())
+            finally:
+                if owns_mask_event:
+                    mask_event.set()
+                    if self.portrait_mask_events.get(entry_key) is mask_event:
+                        self.portrait_mask_events.pop(entry_key, None)
 
             def finish():
                 if mask is not None and mode == "ai" and self.portrait_masks.get(entry_key) is None:
