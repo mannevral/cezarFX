@@ -281,7 +281,9 @@ def run(effect_id, backend, source, mask=None):
             strength = float(effect_id.split(":", 1)[1])
         except (TypeError, ValueError):
             raise ValueError("invalid AI Portrait strength")
-        output, _mask = portrait_ai(backend, source, strength, mask)
+        output, used_mask = portrait_ai(backend, source, strength, mask)
+        if mask is None and used_mask is not None and not used_mask.isRecycled():
+            used_mask.recycle()
         return output
     if effect_id.startswith("portrait:"):
         try:
