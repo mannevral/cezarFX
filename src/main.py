@@ -330,10 +330,13 @@ class CezarImageFx(BasePlugin):
             self.viewer = viewer
             record = self.records.get(self.editor.key_of(entry))
             is_video = self._is_video(entry)
-            active_chain = (self.video.chain_of(entry.savedFilterState) if is_video else
+            video_state = entry.savedFilterState if is_video else None
+            max_chain_steps = (2 if video_state is not None and int(video_state.blurType) != 0
+                               else 4) if is_video else 999
+            active_chain = (self.video.chain_of(video_state) if is_video else
                             record.chain if record is not None and record.chain else
                             ((record.effect, 1),) if record is not None and record.effect else ())
-            active_audio_chain = self.video.audio_chain_of(entry.savedFilterState) if is_video else ()
+            active_audio_chain = self.video.audio_chain_of(video_state) if is_video else ()
             self.menu_module.FxMenu(
                 get_private_field(viewer, "containerView"), self._button_for(viewer),
                 self._active_effect(entry),
@@ -342,7 +345,8 @@ class CezarImageFx(BasePlugin):
                 active_chain=active_chain,
                 on_pick_chain=lambda chain: self._start(viewer, chain),
                 active_audio_chain=active_audio_chain,
-                on_pick_audio_chain=lambda chain: self._apply_video_audio_chain(viewer, entry, chain)).show()
+                on_pick_audio_chain=lambda chain: self._apply_video_audio_chain(viewer, entry, chain),
+                max_chain_steps=max_chain_steps).show()
         except Exception as error:
             self.log(traceback.format_exc())
             self._error(viewer, "ČEZAR FX: %s" % error)
