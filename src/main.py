@@ -243,7 +243,8 @@ class CezarImageFx(BasePlugin):
                 return
             self.viewer = viewer
             record = self.records.get(self.editor.key_of(entry))
-            active_chain = record.chain if record is not None else ()
+            active_chain = (record.chain if record is not None and record.chain
+                            else ((record.effect, 1),) if record is not None and record.effect else ())
             self.menu_module.FxMenu(
                 get_private_field(viewer, "containerView"), self._button_for(viewer),
                 self._active_effect(entry),
