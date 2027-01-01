@@ -1,0 +1,115 @@
+"""Stable compact codecs for edit chains stored in Telegram SavedFilterState floats.
+
+The packed integers stay below 2**24, so IEEE-754 float fields preserve them
+exactly. Video and audio use separate fields and namespaces.
+"""
+import zlib
+
+import audio_fx
+import filters
+
+CODE_BASE = 5000000
+CHAIN_BASE = 7000000
+AUDIO_CHAIN_BASE = 1000000
+MAX_CHAIN_STEPS = 2
+MAX_REPEAT = 12
+
+
+def _video_effects():
+    return tuple(
+        filters.effect_id(profile.id, intensity.key)
+        for profile in filters.all_profiles()
+        if profile.id not in filters.PHOTO_ONLY
+        for intensity in filters.INTENSITIES
+    )
+
+
+VIDEO_EFFECT_IDS = _video_effects()
+VIDEO_EFFECT_INDEX = {effect: index + 1 for index, effect in enumerate(VIDEO_EFFECT_IDS)}
+EFFECT_BY_CODE = {
+    CODE_BASE + zlib.crc32(effect.encode()) % 1000000: effect
+    for effect in VIDEO_EFFECT_IDS
+}
+if len(EFFECT_BY_CODE) != len(VIDEO_EFFECT_IDS):
+    raise ValueError("visual effect code collision")
+CODE_BY_EFFECT = {effect: code for code, effect in EFFECT_BY_CODE.items()}
+
+AUDIO_EFFECT_IDS = tuple(audio_fx.PRESETS)
+AUDIO_EFFECT_INDEX = {effect: index + 1 for index, effect in enumerate(AUDIO_EFFECT_IDS)}
+
+
+def _steps(chain, maximum=MAX_CHAIN_STEPS):
+    result = tuple((str(effect), max(1, min(MAX_REPEAT, int(repeat))))
+                   for effect, repeat in chain)
+    if len(result) > maximum:
+        raise ValueError("chain supports at most %d effects" % maximum)
+    return result
+
+
+def encode_video_chain(chain):
+    steps = _steps(chain)
+    if not steps:
+        return None
+    if len(steps) == 1 and steps[0][1] == 1:
+        return CODE_BY_EFFECT[steps[0][0]]
+    first, first_repeat = steps[0]
+    second, second_repeat = steps[1] if len(steps) == 2 else (None, 1)
+    first_index = VIDEO_EFFECT_INDEX[first]
+    second_index = VIDEO_EFFECT_INDEX[second] if second is not None else 0
+    payload = (first_index << 15) | ((first_repeat - 1) << 11) | (second_index << 4)
+    if second is not None:
+        payload |= second_repeat - 1
+    return CHAIN_BASE + payload
+
+
+def decode_video_chain(value):
+    code = int(value)
+    single = EFFECT_BY_CODE.get(code)
+    if single is not None:
+        return ((single, 1),)
+    payload = code - CHAIN_BASE
+    if payload < 0:
+        return ()
+    first_index = (payload >> 15) & 0x7f
+    first_repeat = ((payload >> 11) & 0x0f) + 1
+    second_index = (payload >> 4) & 0x7f
+    second_repeat = (payload & 0x0f) + 1
+    if first_index < 1 or first_index > len(VIDEO_EFFECT_IDS):
+        return ()
+    result = [(VIDEO_EFFECT_IDS[first_index - 1], first_repeat)]
+    if second_index:
+        if second_index > len(VIDEO_EFFECT_IDS):
+            return ()
+        result.append((VIDEO_EFFECT_IDS[second_index - 1], second_repeat))
+    return tuple(result)
+
+
+def encode_audio_chain(chain):
+    steps = _steps(chain)
+    if not steps:
+        return 0.35
+    first, first_repeat = steps[0]
+    second, second_repeat = steps[1] if len(steps) == 2 else (None, 1)
+    payload = (AUDIO_EFFECT_INDEX[first] << 13) | ((first_repeat - 1) << 9)
+    if second is not None:
+        payload |= (AUDIO_EFFECT_INDEX[second] << 4) | (second_repeat - 1)
+    return float(AUDIO_CHAIN_BASE + payload)
+
+
+def decode_audio_chain(value):
+    code = int(value)
+    payload = code - AUDIO_CHAIN_BASE
+    if payload < 0:
+        return ()
+    first_index = (payload >> 13) & 0x1f
+    first_repeat = ((payload >> 9) & 0x0f) + 1
+    second_index = (payload >> 4) & 0x1f
+    second_repeat = (payload & 0x0f) + 1
+    if first_index < 1 or first_index > len(AUDIO_EFFECT_IDS):
+        return ()
+    result = [(AUDIO_EFFECT_IDS[first_index - 1], first_repeat)]
+    if second_index:
+        if second_index > len(AUDIO_EFFECT_IDS):
+            return ()
+        result.append((AUDIO_EFFECT_IDS[second_index - 1], second_repeat))
+    return tuple(result)
