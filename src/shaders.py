@@ -346,6 +346,21 @@ void main() {
 }
 """
 
+PORTRAIT_AI = _HEAD + """
+uniform sampler2D uGlow;
+uniform sampler2D uHigh; /* ML Kit foreground-masked bitmap */
+uniform vec2 uFeather;   /* x: edge softness, y: blur strength */
+void main() {
+    vec3 sharp = texture2D(uImage, vUv).rgb;
+    vec3 soft = texture2D(uGlow, vUv).rgb;
+    vec4 subject = texture2D(uHigh, vUv);
+    float confidence = subject.a;
+    float keep = smoothstep(0.10, 0.88, confidence);
+    float blur = (1.0 - keep) * clamp(uFeather.y, 0.0, 1.0);
+    gl_FragColor = vec4(mix(sharp, soft, blur), 1.0);
+}
+"""
+
 # ---- upscale ----
 
 # Edge preserving smoothing (small bilateral filter) at the source size.
