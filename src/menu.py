@@ -120,7 +120,8 @@ class FxMenu:
                 self.levels.add(0, "+", R(lambda key=effect_id: self._bump(key, 1)))
         if self.multi:
             self.levels.addGap()
-            self.levels.add(0, "Применить цепочку (%d)" % len(self.chain), R(self._apply_chain))
+            limit = "/2" if self.is_video else ""
+            self.levels.add(0, "Применить цепочку (%d%s)" % (len(self.chain), limit), R(self._apply_chain))
         return self.levels
 
     def _step(self, effect_id):
@@ -133,7 +134,7 @@ class FxMenu:
         selected, _ = self._step(effect_id)
         if selected:
             self.chain = [step for step in self.chain if step[0] != effect_id]
-        else:
+        elif not self.is_video or len(self.chain) < 2:
             self.chain.append([effect_id, 1])
         self._refresh_levels()
 
