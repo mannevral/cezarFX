@@ -182,7 +182,7 @@ def with_chain(state, chain):
     if chain_of(copy):
         copy.blurAngle = math.pi / 2
     untouched = all(not getattr(copy, name) for name in _VALUES)
-    if untouched and copy.curvesToolValue.shouldBeSkipped():
+    if untouched and copy.curvesToolValue.shouldBeSkipped() and not audio_chain_of(copy):
         return None
     return copy
 
