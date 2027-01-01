@@ -140,7 +140,9 @@ def render(clone, record, effect_id, high_quality, progress=None):
 
 def render_portrait_preview(entry, record, strength):
     """Render a temporary Portrait Lite preview without modifying the PhotoEntry."""
-    source = _load(record.base if record is not None and record.base else str(entry.path))
+    source_path = (record.base if record is not None and record.base else
+                   (entry.filterPath if entry.filterPath is not None else str(entry.path)))
+    source = _load(str(source_path))
     backend = AndroidBackend()
     output = None
     try:
