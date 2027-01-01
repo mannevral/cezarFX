@@ -37,9 +37,8 @@ class _NoopAudioVisualizer(dynamic_proxy(AudioVisualizerDelegate)):
         pass
 
     def needUpdate(self):
-        # TeeAudioProcessor only forwards PCM while the delegate requests updates.
-        # This delegate is silent, but must request buffers for our hook to process.
-        return True
+        # PCM is modified earlier in TeeAudioProcessor.queueInput. No FFT data is needed.
+        return False
 
 
 class _LiveAudioProcessor:
@@ -140,7 +139,9 @@ class CezarImageFx(BasePlugin):
              dict(before=self._before_video_player_create)),
             (jclass("org.telegram.ui.Components.VideoPlayer$VisualizerBufferSink"), "flush",
              dict(after=self._after_live_audio_flush)),
-            (jclass("org.telegram.ui.Components.VideoPlayer$VisualizerBufferSink"), "handleBuffer",
+            # TeeAudioProcessor gives its sink a read-only ByteBuffer. Modify the
+            # original writable PCM buffer before the read-only copy is created.
+            (jclass("androidx.media3.exoplayer.audio.TeeAudioProcessor"), "queueInput",
              dict(before=self._before_live_audio_buffer)),
             (viewer, "switchToEditMode", dict(before=self._before_edit_mode,
                                               after=self._after_edit_mode)),
