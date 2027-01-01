@@ -1,0 +1,46 @@
+name: Build Elyx
+
+on:
+  push:
+    branches:
+      - feature/multi-stack-audio-fx
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Elyx archive
+        run: |
+          cd src
+          zip -X -r ../cezar_image_fx.elyx . -x "__pycache__/*" "*.pyc"
+      - name: Validate archive layout
+        run: |
+          python - <<'PY'
+          import zipfile
+          path = "cezar_image_fx.elyx"
+          with zipfile.ZipFile(path) as archive:
+              names = set(archive.namelist())
+              required = {"refmap.yaml", "metainfo.yaml", "main.py", "menu.py",
+                          "video.py", "audio_fx.py", "media_chain.py"}
+              missing = required - names
+              if missing:
+                  raise SystemExit("missing archive files: " + ", ".join(sorted(missing)))
+              if any(name.startswith("src/") for name in names):
+                  raise SystemExit("archive contains an unwanted src/ wrapper directory")
+              refmap = archive.read("refmap.yaml").decode("utf-8")
+              for line in refmap.splitlines():
+                  if ":" in line:
+                      _, target = line.split(":", 1)
+                      target = target.strip()
+                      if target and target not in names:
+                          raise SystemExit("refmap target missing: " + target)
+          print("Elyx archive layout validated")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cezarfx-elyx-${{ github.sha }}
+          path: cezar_image_fx.elyx
+          if-no-files-found: error
+          retention-days: 30
