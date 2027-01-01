@@ -444,7 +444,11 @@ class CezarImageFx(BasePlugin):
                 return
             self.editor.commit(entry, record, result, effect_id is None)
             final_effect = (effect_id[-1][0] if isinstance(effect_id, (tuple, list)) else effect_id)
-            self._set_quality(viewer, entry, record, final_effect)
+            quality_effect = final_effect
+            if isinstance(effect_id, (tuple, list)):
+                quality_effect = next((item[0] for item in effect_id if self._upscales(item[0])),
+                                      final_effect)
+            self._set_quality(viewer, entry, record, quality_effect)
             if effect_id is None:
                 self.records.pop(key, None)
             else:
