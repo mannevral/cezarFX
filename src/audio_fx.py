@@ -116,14 +116,22 @@ def _pitch_formant(signal, rate, semitones, formant_tilt):
     half = grain // 2
     out = [0.0] * len(signal)
     weights = [0.0] * len(signal)
+    length = len(signal)
+    period = max(1, 2 * (length - 1))
     center = 0
-    while center < len(signal):
-        src_center = int(center * ratio)
+    while center < length:
+        # Center the resampling map so upward shifts do not run out of source
+        # samples near the end of a streaming chunk. Mirror padding avoids a
+        # hard discontinuity at the two finite buffer boundaries.
+        src_center = int((center - length * 0.5) * ratio + length * 0.5)
         start = center - half
         for k in range(grain):
             dst = start + k
             src = src_center - half + int(k * ratio)
-            if 0 <= dst < len(signal) and 0 <= src < len(signal):
+            if 0 <= dst < length:
+                src %= period
+                if src >= length:
+                    src = period - src
                 window = 0.5 - 0.5 * math.cos(2.0 * math.pi * k / max(1, grain - 1))
                 out[dst] += signal[src] * window
                 weights[dst] += window
