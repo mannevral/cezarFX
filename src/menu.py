@@ -132,11 +132,10 @@ class FxMenu:
         return get_private_field(self.options, "lastLayout").getSwipeBack()
 
     def _toggle_multi(self):
-        # Root popup has dismissWithButtons(False): keep it open so the user can
-        # immediately enter a profile and select multiple effects.
+        # Rebuild the menu after changing modes; dismiss the old popup first
+        # so the replacement cannot overlap it.
         self.multi = not self.multi
-        if self.multi_item is not None:
-            self.multi_item.setChecked(self.multi)
+        self.options.dismiss()
         if self.on_toggle_multi is not None:
             self.on_toggle_multi(self.multi)
 
