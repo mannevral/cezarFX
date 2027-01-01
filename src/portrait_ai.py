@@ -44,18 +44,47 @@ class _Failure(dynamic_proxy(OnFailureListener)):
 
 
 def _invoke(target, name, *args):
-    """Invoke a Java method with explicit reflection varargs arrays.
+    """Invoke a public Java method without relying on PyJNIus method binding.
 
-    PyJNIus does not reliably expand Java reflection's varargs parameters when
-    they are omitted. Passing Class[] and Object[] explicitly avoids that
-    bridge mismatch for both zero-argument and overloaded methods.
+    Resolve overloads by name and parameter compatibility, then pass an
+    explicit Object[] to Method.invoke. This also works when the bridge does
+    not expose ML Kit's fluent Builder methods as Python attributes.
     """
-    Class = jclass("java.lang.Class")
     Object = jclass("java.lang.Object")
-    parameter_types = jarray(Class)([arg.getClass() for arg in args])
+    wanted = [arg.getClass() for arg in args]
+    candidates = []
+    for method in target.getClass().getMethods():
+        if str(method.getName()) != name:
+            continue
+        parameter_types = method.getParameterTypes()
+        if len(parameter_types) != len(args):
+            continue
+        compatible = True
+        for index, actual in enumerate(wanted):
+            expected = parameter_types[index]
+            if not bool(expected.isAssignableFrom(actual)):
+                compatible = False
+                break
+        if compatible:
+            candidates.append(method)
+    if not candidates:
+        signatures = []
+        for method in target.getClass().getMethods():
+            if str(method.getName()) == name:
+                signatures.append(str(method.toString()))
+        raise AttributeError(
+            "%s.%s(%d args) not found; candidates: %s" %
+            (str(target.getClass().getName()), name, len(args),
+             "; ".join(signatures) if signatures else "none")
+        )
     arguments = jarray(Object)(list(args))
-    method = target.getClass().getMethod(name, parameter_types)
-    return method.invoke(target, arguments)
+    last_error = None
+    for method in candidates:
+        try:
+            return method.invoke(target, arguments)
+        except Exception as error:
+            last_error = error
+    raise RuntimeError("Java reflection call %s failed: %s" % (name, last_error))
 
 
 def _invoke_noarg(target, name):
