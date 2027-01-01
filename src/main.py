@@ -451,7 +451,11 @@ class CezarImageFx(BasePlugin):
         center.setImageBitmap(bitmap)
         center.setOrientation(0, True)
         set_private_field(viewer, "ignoreDidSetImage", False)
+        blur = get_private_field(viewer, "centerBlur")
+        if blur is not None:
+            blur.destroy()
         container = get_private_field(viewer, "containerView")
+        container.requestLayout()
         container.invalidate()
 
     def _apply_portrait(self, viewer, entry, strength):
@@ -466,7 +470,7 @@ class CezarImageFx(BasePlugin):
         path = (entry.filterPath if entry.filterPath is not None else str(entry.path))
         bitmap = None
         try:
-            bitmap = self.editor._load(path)
+            bitmap = self.editor._load(path, 1280)
             self._display_portrait_preview(viewer, entry, bitmap)
         except Exception:
             self.log(traceback.format_exc())
