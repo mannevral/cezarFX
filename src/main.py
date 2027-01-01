@@ -803,7 +803,7 @@ class CezarImageFx(BasePlugin):
             normalized = tuple((str(effect), max(1, min(12, int(repeat))))
                                for effect, repeat in chain)
             if len(normalized) > self.video.MAX_CHAIN_STEPS:
-                raise ValueError("видео поддерживает максимум два эффекта в цепочке")
+                raise ValueError("видео поддерживает максимум четыре эффекта в цепочке")
             edit_state = get_private_field(viewer, "editState")
             current = get_private_field(edit_state, "savedFilterState") or entry.savedFilterState
             state = self.video.with_chain(current, normalized)
