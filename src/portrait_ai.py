@@ -77,34 +77,73 @@ def _client():
 
 
 def _result_bitmap(value, width, height):
-    """Use Java reflection to avoid Python bridge ambiguity with getters."""
+    """Read the foreground output across ML Kit API variants."""
     result_class = value.getClass()
+    failures = []
+
+    # The current API exposes getForegroundBitmap(). Some bundled builds expose
+    # only a confidence-mask getter, so try both documented spellings.
+    for name in ("getForegroundBitmap",):
+        try:
+            bitmap = result_class.getMethod(name).invoke(value)
+            if bitmap is not None:
+                return bitmap
+        except Exception as error:
+            failures.append(name + ": " + str(error))
+
+    confidence = None
+    for name in ("getForegroundConfidenceMask", "getForegroundMask"):
+        try:
+            confidence = result_class.getMethod(name).invoke(value)
+            if confidence is not None:
+                break
+        except Exception as error:
+            failures.append(name + ": " + str(error))
+    if confidence is None:
+        raise RuntimeError(
+            "ML Kit не предоставляет foreground bitmap/mask. "
+                       + "; ".join(failures)
+        )
+
+    # Some ML Kit variants return FloatBuffer directly; others wrap the mask
+    # in an object exposing getBuffer(), getWidth() and getHeight().
+    mask_width, mask_height = int(width), int(height)
     try:
-        method = result_class.getMethod("getForegroundBitmap")
-        bitmap = method.invoke(value)
-        if bitmap is not None:
-            return bitmap
+        mask_class = confidence.getClass()
+        if mask_class.getName().endswith("SegmentationMask"):
+            mask_width = int(mask_class.getMethod("getWidth").invoke(confidence))
+            mask_height = int(mask_class.getMethod("getHeight").invoke(confidence))
+            confidence = mask_class.getMethod("getBuffer").invoke(confidence)
     except Exception:
         pass
 
-    # Fallback: create an alpha bitmap from ML Kit's confidence mask.
-    try:
-        method = result_class.getMethod("getForegroundConfidenceMask")
-        confidence = method.invoke(value)
-    except Exception as error:
-        raise RuntimeError("ML Kit не предоставляет foreground bitmap или confidence mask: " + str(error))
-    if confidence is None:
-        raise RuntimeError("ML Kit не вернул foreground bitmap или confidence mask")
-    pixels = jarray(jint)(width * height)
-    for index in range(width * height):
-        alpha = max(0, min(255, int(float(confidence.get(index)) * 255.0)))
+    pixels = jarray(jint)(mask_width * mask_height)
+    buffer_name = str(confidence.getClass().getName())
+    is_byte_buffer = "ByteBuffer" in buffer_name
+    for index in range(mask_width * mask_height):
+        if is_byte_buffer:
+            score = float(confidence.getFloat(index * 4))
+        else:
+            score = float(confidence.get(index))
+        alpha = max(0, min(255, int(score * 255.0)))
         color = (alpha << 24) | 0x00FFFFFF
         if color >= 0x80000000:
             color -= 0x100000000
         pixels[index] = color
-    bitmap = Bitmap.createBitmap(width, height, BitmapConfig.ARGB_8888)
-    bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
-    return bitmap
+
+    mask_bitmap = Bitmap.createBitmap(mask_width, mask_height, BitmapConfig.ARGB_8888)
+    mask_bitmap.setPixels(pixels, 0, mask_width, 0, 0, mask_width, mask_height)
+    if mask_width == int(width) and mask_height == int(height):
+        return mask_bitmap
+
+    # Resize a lower-resolution mask to the source dimensions before compositing.
+    Matrix = jclass("android.graphics.Matrix")
+    matrix = Matrix()
+    matrix.setScale(float(width) / mask_width, float(height) / mask_height)
+    scaled = Bitmap.createBitmap(mask_bitmap, 0, 0, mask_width, mask_height, matrix, True)
+    if scaled is not mask_bitmap and not mask_bitmap.isRecycled():
+        mask_bitmap.recycle()
+    return scaled
 
 
 def segment(source, timeout_seconds=90):
