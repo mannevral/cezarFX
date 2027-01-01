@@ -1,6 +1,6 @@
 """ČEZAR FX menu with single-pick and ordered multi-effect selection."""
 
-from java import jclass
+from java import dynamic_proxy, jclass
 
 from android_utils import R, run_on_ui_thread
 from hook_utils import get_private_field
@@ -16,6 +16,28 @@ Gravity = jclass("android.view.Gravity")
 LIST_HEIGHT_DP = 360
 MAX_REPEAT = 12
 
+SeekListener = jclass("android.widget.SeekBar$OnSeekBarChangeListener")
+
+
+class _PortraitSeekListener(dynamic_proxy(SeekListener)):
+    def __init__(self, label, value, on_preview):
+        super().__init__()
+        self.label = label
+        self.value = value
+        self.on_preview = on_preview
+
+    def onProgressChanged(self, seek, progress, from_user):
+        self.value[0] = max(0.0, min(1.0, float(progress) / 100.0))
+        self.label.setText("BOKEH %.2f" % self.value[0])
+        if from_user and self.on_preview is not None:
+            self.on_preview(self.value[0])
+
+    def onStartTrackingTouch(self, seek):
+        pass
+
+    def onStopTrackingTouch(self, seek):
+        pass
+
 
 def _icon(name):
     try:
@@ -29,7 +51,9 @@ class FxMenu:
     def __init__(self, container, anchor, active_effect, on_pick, is_video=False,
                  active_chain=None, on_pick_chain=None,
                  active_audio_chain=None, on_pick_audio_chain=None,
-                 max_chain_steps=None, multi=False, on_toggle_multi=None):
+                 max_chain_steps=None, multi=False, on_toggle_multi=None,
+                 on_portrait_preview=None, on_portrait_apply=None,
+                 on_portrait_cancel=None, on_portrait_unavailable=None):
         self.on_pick = on_pick
         self.on_pick_chain = on_pick_chain
         self.on_pick_audio_chain = on_pick_audio_chain
@@ -43,6 +67,11 @@ class FxMenu:
                                    else (4 if self.is_video else 999))
         self.multi = bool(multi)
         self.on_toggle_multi = on_toggle_multi
+        self.container = container
+        self.on_portrait_preview = on_portrait_preview
+        self.on_portrait_apply = on_portrait_apply
+        self.on_portrait_cancel = on_portrait_cancel
+        self.on_portrait_unavailable = on_portrait_unavailable
         self.chain = []
         for effect_id, repeat in (active_chain or ()):
             if effect_id not in [step[0] for step in self.chain]:
@@ -55,6 +84,8 @@ class FxMenu:
         self.options.addGap()
         self.options.add(0, "Выключить мультивыбор" if self.multi else "Выбрать несколько эффектов",
                          R(self._toggle_multi))
+        self.options.addGap()
+        self.options.add(0, "Портрет  ›", R(lambda: self._from_root(self._portrait_page())))
         if self.is_video:
             self.options.addGap()
             self.options.add(0, "Audio FX  ›", R(lambda: self._from_root(self._audio_levels())))
@@ -173,6 +204,51 @@ class FxMenu:
             self.on_pick_chain(tuple((key, repeat) for key, repeat in self.chain))
         else:
             self.on_pick(self.chain[-1][0])
+
+    def _portrait_page(self):
+        page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(220))
+        page.add(_icon("ic_ab_back"), "Портрет", R(lambda: self._swipe().closeForeground()))
+        page.addGap()
+        page.add(0, "Portrait Lite  ·  BOKEH 0.65", R(self._show_portrait_slider))
+        page.add(0, "AI Portrait  ·  модель не подключена",
+                 R(lambda: self.on_portrait_unavailable()
+                   if self.on_portrait_unavailable is not None else None))
+        return page
+
+    def _show_portrait_slider(self):
+        context = self.container.getContext()
+        LinearLayout = jclass("android.widget.LinearLayout")
+        TextView = jclass("android.widget.TextView")
+        SeekBar = jclass("android.widget.SeekBar")
+        Builder = jclass("android.app.AlertDialog$Builder")
+        LayoutParams = jclass("android.widget.LinearLayout$LayoutParams")
+        layout = LinearLayout(context)
+        layout.setOrientation(LinearLayout.VERTICAL)
+        padding = AndroidUtilities.dp(20)
+        layout.setPadding(padding, padding, padding, padding)
+        value = [0.65]
+        label = TextView(context)
+        label.setText("BOKEH 0.65")
+        label.setTextSize(14.0)
+        layout.addView(label, LayoutParams(-1, -2))
+        seek = SeekBar(context)
+        seek.setMax(100)
+        seek.setProgress(65)
+        layout.addView(seek, LayoutParams(-1, -2))
+        seek.setOnSeekBarChangeListener(
+            _PortraitSeekListener(label, value, self.on_portrait_preview))
+        if self.on_portrait_preview is not None:
+            self.on_portrait_preview(value[0])
+        builder = Builder(context)
+        builder.setTitle("Portrait Lite")
+        builder.setView(layout)
+        builder.setPositiveButton("Применить", R(
+            lambda *_: self.on_portrait_apply(value[0])
+            if self.on_portrait_apply is not None else None))
+        builder.setNegativeButton("Отмена", R(
+            lambda *_: self.on_portrait_cancel()
+            if self.on_portrait_cancel is not None else None))
+        builder.show()
 
     def _audio_levels(self):
         if self.audio_page is None:
