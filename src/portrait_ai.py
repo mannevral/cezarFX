@@ -92,25 +92,34 @@ def _invoke_noarg(target, name):
 
 
 def _build_options():
-    """Enable exactly one ML Kit output mode.
+    """Enable both documented foreground outputs, but not per-subject output.
 
-    Requesting bitmap, confidence mask and per-subject bitmaps together can
-    activate multiple native processing paths in the Play-services module.
-    Prefer the foreground bitmap and use the confidence mask only as a
-    compatibility fallback when the bitmap API is absent.
+    ML Kit's SubjectSegmentationResult may return a null foreground bitmap
+    unless the confidence-mask option is enabled as well. Enabling these two
+    foreground outputs is distinct from enabling per-subject segmentation,
+    which is deliberately kept disabled to avoid the native path implicated
+    in earlier crashes.
     """
     builder = SubjectSegmenterOptions.Builder()
+    enabled = []
     failures = []
     for name in ("enableForegroundBitmap", "enableForegroundConfidenceMask"):
         try:
             _invoke_noarg(builder, name)
-            return _invoke_noarg(builder, "build")
+            enabled.append(name)
         except Exception as error:
             failures.append(name + ": " + str(error))
-    raise RuntimeError(
-        "ML Kit SubjectSegmenterOptions не поддерживает безопасный вывод foreground bitmap/mask. "
-        + "; ".join(failures)
-    )
+    if not enabled:
+        raise RuntimeError(
+            "ML Kit не поддерживает вывод foreground bitmap/mask. "
+            + "; ".join(failures)
+        )
+    try:
+        return _invoke_noarg(builder, "build")
+    except Exception as error:
+        raise RuntimeError(
+            "ML Kit не смог создать SubjectSegmenterOptions: " + str(error)
+        )
 
 def _client():
     global _segmenter
