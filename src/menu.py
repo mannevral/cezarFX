@@ -73,6 +73,11 @@ class FxMenu:
         self.audio_page = None
         self.active = active_effect
         self.active_profile, _, self.active_level = (active_effect or "").partition(":")
+        try:
+            self.portrait_strength = (max(0.0, min(1.0, float(self.active_level)))
+                                      if self.active_profile == "portrait" else 0.65)
+        except (TypeError, ValueError):
+            self.portrait_strength = 0.65
         self.is_video = bool(is_video)
         self.max_chain_steps = int(max_chain_steps if max_chain_steps is not None
                                    else (4 if self.is_video else 999))
@@ -221,7 +226,9 @@ class FxMenu:
         page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(220))
         page.add(_icon("ic_ab_back"), "Портрет", R(lambda: self._swipe().closeForeground()))
         page.addGap()
-        page.add(0, "Portrait Lite  ·  BOKEH 0.65", R(self._show_portrait_slider))
+        page.add(0, ("✓ " if self.active_profile == "portrait" else "") +
+                 "Portrait Lite  ·  BOKEH %.2f" % self.portrait_strength,
+                 R(self._show_portrait_slider))
         page.add(0, "AI Portrait  ·  модель не подключена",
                  R(lambda: self.on_portrait_unavailable()
                    if self.on_portrait_unavailable is not None else None))
@@ -238,14 +245,14 @@ class FxMenu:
         layout.setOrientation(LinearLayout.VERTICAL)
         padding = AndroidUtilities.dp(20)
         layout.setPadding(padding, padding, padding, padding)
-        value = [0.65]
+        value = [self.portrait_strength]
         label = TextView(context)
-        label.setText("BOKEH 0.65")
+        label.setText("BOKEH %.2f" % value[0])
         label.setTextSize(14.0)
         layout.addView(label, LayoutParams(-1, -2))
         seek = SeekBar(context)
         seek.setMax(100)
-        seek.setProgress(65)
+        seek.setProgress(int(round(value[0] * 100)))
         layout.addView(seek, LayoutParams(-1, -2))
         seek.setOnSeekBarChangeListener(
             _PortraitSeekListener(label, value, self.on_portrait_preview))
