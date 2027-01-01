@@ -25,7 +25,7 @@ jobs:
           with zipfile.ZipFile(path) as archive:
               names = set(archive.namelist())
               required = {"refmap.yaml", "metainfo.yaml", "main.py", "menu.py",
-                          "video.py", "audio_fx.py", "media_chain.py"}
+                          "video.py", "audio_fx.py", "media_chain.py", "portrait_ai.py"}
               missing = required - names
               if missing:
                   raise SystemExit("missing archive files: " + ", ".join(sorted(missing)))
