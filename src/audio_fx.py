@@ -274,13 +274,20 @@ class AudioStreamProcessor:
     are unchanged. The overlap is raw input, not already processed audio.
     """
 
-    def __init__(self, chain, sample_rate=44100, channels=2, seed=19, realtime=False):
+    def __init__(self, chain, sample_rate=44100, channels=2, seed=19,
+                 realtime=False, voice_buffering=False):
         self.chain = tuple((str(effect), max(1, min(12, int(repeat))))
                            for effect, repeat in chain)
         self.sample_rate = int(sample_rate)
         self.channels = int(channels)
         self.seed = int(seed)
         self.realtime = bool(realtime)
+        self.voice_buffering = bool(voice_buffering and any(
+            effect in ("voice_feminine", "voice_masculine", "voice_child", "voice_deep")
+            for effect, _repeat in self.chain))
+        self.voice_block_frames = max(1024, int(self.sample_rate * 0.05))
+        self.voice_input = []
+        self.voice_output = []
         self.input_gain = 1.0
         self.stream_states = []
         for effect_id, repeat in self.chain:
@@ -399,6 +406,16 @@ class AudioStreamProcessor:
             return shifted
         return values
 
+    def _apply_stream_chain(self, mono):
+        for state in self.stream_states:
+            mono = self._stream_effect(mono, state)
+        peak = max([abs(x) for x in mono] or [1])
+        if peak > 32767:
+            scale = 32767.0 / peak
+            mono = [x * scale for x in mono]
+        self.total_frames += len(mono)
+        return mono
+
     def _process_realtime(self, pcm):
         frame_bytes = 2 * self.channels
         if len(pcm) % frame_bytes:
@@ -407,15 +424,22 @@ class AudioStreamProcessor:
         if self.input_gain != 1.0:
             samples = [sample * self.input_gain for sample in samples]
         mono = _frame_mono(samples, self.channels)
-        for state in self.stream_states:
-            mono = self._stream_effect(mono, state)
-        peak = max([abs(x) for x in mono] or [1])
-        if peak > 32767:
-            scale = 32767.0 / peak
-            mono = [x * scale for x in mono]
-        output = _mix_mono(samples, mono, self.channels)
-        self.total_frames += len(mono)
-        return _encode(output)
+        if self.voice_buffering:
+            requested = len(mono)
+            self.voice_input.extend(mono)
+            block = self.voice_block_frames
+            while len(self.voice_input) >= block:
+                current = self.voice_input[:block]
+                del self.voice_input[:block]
+                self.voice_output.extend(self._apply_stream_chain(current))
+            output_mono = self.voice_output[:requested]
+            del self.voice_output[:len(output_mono)]
+            if len(output_mono) < requested:
+                output_mono.extend([0.0] * (requested - len(output_mono)))
+            mono = output_mono
+        else:
+            mono = self._apply_stream_chain(mono)
+        return _encode(_mix_mono(samples, mono, self.channels))
 
     def process_pcm(self, pcm):
         if not self.chain or not pcm:
