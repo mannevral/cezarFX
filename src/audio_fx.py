@@ -11,6 +11,9 @@ import math
 import struct
 
 
+MAX_AUDIO_CHAIN_STEPS = 5
+
+
 PRESETS = {
     "telephone": "Telephone",
     "radio": "Radio 80s",
