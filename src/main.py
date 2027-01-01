@@ -378,7 +378,7 @@ class CezarImageFx(BasePlugin):
                 multi=self.menu_multi.get(entry_key, False),
                 on_toggle_multi=lambda enabled: self._set_menu_multi(viewer, entry_key, enabled),
                 on_portrait_preview=lambda strength: self._preview_portrait(viewer, entry, strength),
-                on_portrait_apply=lambda strength: self._start(viewer, "portrait:%.2f" % strength),
+                on_portrait_apply=lambda strength: self._apply_portrait(viewer, entry, strength),
                 on_portrait_cancel=lambda: self._restore_portrait_preview(viewer, entry),
                 on_portrait_unavailable=lambda: self._error(viewer,
                     "AI Portrait пока недоступен: локальная модель сегментации и runtime ещё не подключены.")).show()
@@ -388,14 +388,14 @@ class CezarImageFx(BasePlugin):
 
     def _preview_portrait(self, viewer, entry, strength):
         entry_key = self.editor.key_of(entry)
+        generation = self.portrait_generation.get(entry_key, 0) + 1
+        self.portrait_generation[entry_key] = generation
         cache_key = (entry_key, int(round(max(0.0, min(1.0, float(strength))) * 100)))
         cached = self.portrait_cache.get(cache_key)
         if cached is not None:
             self.portrait_cache.move_to_end(cache_key)
             self._display_portrait_preview(viewer, entry, cached)
             return
-        generation = self.portrait_generation.get(entry_key, 0) + 1
-        self.portrait_generation[entry_key] = generation
         record = self.records.get(entry_key)
 
         def work():
@@ -437,6 +437,11 @@ class CezarImageFx(BasePlugin):
         set_private_field(viewer, "ignoreDidSetImage", False)
         container = get_private_field(viewer, "containerView")
         container.invalidate()
+
+    def _apply_portrait(self, viewer, entry, strength):
+        entry_key = self.editor.key_of(entry)
+        self.portrait_generation[entry_key] = self.portrait_generation.get(entry_key, 0) + 1
+        self._start(viewer, "portrait:%.2f" % max(0.0, min(1.0, float(strength))))
 
     def _restore_portrait_preview(self, viewer, entry):
         entry_key = self.editor.key_of(entry)
