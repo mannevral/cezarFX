@@ -242,11 +242,15 @@ class CezarImageFx(BasePlugin):
                 self._error(viewer, "Сначала выключите Live: эффект применяется к неподвижному фото")
                 return
             self.viewer = viewer
+            record = self.records.get(self.editor.key_of(entry))
+            active_chain = record.chain if record is not None else ()
             self.menu_module.FxMenu(
                 get_private_field(viewer, "containerView"), self._button_for(viewer),
                 self._active_effect(entry),
                 lambda effect_id: self._start(viewer, effect_id),
-                is_video=self._is_video(entry)).show()
+                is_video=self._is_video(entry),
+                active_chain=active_chain,
+                on_pick_chain=lambda chain: self._start(viewer, chain)).show()
         except Exception as error:
             self.log(traceback.format_exc())
             self._error(viewer, "ČEZAR FX: %s" % error)
@@ -303,8 +307,19 @@ class CezarImageFx(BasePlugin):
             entry = self._current_entry(viewer)
             if entry is None or self.busy:
                 return
-            if self._active_effect(entry) == effect_id:
-                return                  # never stack the same effect twice
+            is_chain = isinstance(effect_id, (tuple, list))
+            chain = tuple((str(item[0]), max(1, min(12, int(item[1]))))
+                          for item in effect_id) if is_chain else ()
+            if is_chain and not chain:
+                return
+            if is_chain and self._is_video(entry):
+                if len(chain) != 1 or chain[0][1] != 1:
+                    self._error(viewer, "Множественная цепочка для видео пока не поддерживается")
+                    return
+                self._apply_video(viewer, entry, chain[0][0])
+                return
+            if not is_chain and self._active_effect(entry) == effect_id:
+                return
             if self._is_video(entry):
                 self._apply_video(viewer, entry, effect_id)
                 return
@@ -318,13 +333,15 @@ class CezarImageFx(BasePlugin):
                     return
                 record = self.editor.Record(entry)
             clone = entry.clone()
-            if self._upscales(effect_id):
+            if (any(self._upscales(item[0]) for item in chain) if is_chain
+                    else self._upscales(effect_id)):
                 high_quality = True     # without HD the app shrinks the photo back to 1280
             elif record.hd_before is not None:
                 high_quality = record.hd_before
             else:
                 high_quality = bool(entry.isHighQuality())
-            neural = effect_id is not None and effect_id.startswith("neural:")
+            neural = (any(item[0].startswith("neural:") for item in chain) if is_chain
+                      else effect_id is not None and effect_id.startswith("neural:"))
             self.cancel = threading.Event()
             overlay = self._spinner(viewer, neural)
             progress = (lambda done, total: self._progress(overlay, done, total)) if neural else None
@@ -348,7 +365,7 @@ class CezarImageFx(BasePlugin):
                     failure = str(error) or type(error).__name__
                     self.log(traceback.format_exc())
             run_on_ui_thread(lambda: self._finish(viewer, overlay, entry, key, record,
-                                                  effect_id, result, failure))
+                                                  chain if is_chain else effect_id, result, failure))
 
         threading.Thread(target=work, name="cezar-fx", daemon=True).start()
 
@@ -425,11 +442,13 @@ class CezarImageFx(BasePlugin):
                     self.editor.delete(path)
                 return
             self.editor.commit(entry, record, result, effect_id is None)
-            self._set_quality(viewer, entry, record, effect_id)
+            final_effect = (effect_id[-1][0] if isinstance(effect_id, (tuple, list)) else effect_id)
+            self._set_quality(viewer, entry, record, final_effect)
             if effect_id is None:
                 self.records.pop(key, None)
             else:
-                record.effect = effect_id
+                record.effect = final_effect
+                record.chain = tuple(effect_id) if isinstance(effect_id, (tuple, list)) else ((effect_id, 1),)
                 self.records[key] = record
             self.log("%s -> %s" % (effect_id or "removed", result.image_path or "original"))
             self._refresh(viewer, entry, result)
