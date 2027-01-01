@@ -138,6 +138,25 @@ def render(clone, record, effect_id, high_quality, progress=None):
                 bitmap.recycle()
 
 
+def render_portrait_preview(entry, record, strength):
+    """Render a temporary Portrait Lite preview without modifying the PhotoEntry."""
+    source = _load(record.base if record is not None and record.base else str(entry.path))
+    backend = AndroidBackend()
+    output = None
+    try:
+        output = effects.run("portrait:%.2f" % max(0.0, min(1.0, float(strength))),
+                             backend, source)
+        return output
+    except BaseException:
+        if output is not None and not output.isRecycled():
+            output.recycle()
+        raise
+    finally:
+        if source is not None and not source.isRecycled():
+            source.recycle()
+        backend.close()
+
+
 def render_removal(clone, record, high_quality):
     """Worker thread: outputs for the photo without any effect."""
     result = Result()
