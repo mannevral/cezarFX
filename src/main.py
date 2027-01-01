@@ -83,6 +83,8 @@ class CezarImageFx(BasePlugin):
     def on_plugin_unload(self):
         self.alive = False
         self.frames.active = False
+        self.portrait_cache.clear()
+        self.portrait_generation.clear()
         buttons, self.buttons = self.buttons, []
 
         def remove():
