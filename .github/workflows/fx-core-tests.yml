@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/multi-stack-audio-fx
+      - feature/portrait-mode
   pull_request:
 
 jobs:
