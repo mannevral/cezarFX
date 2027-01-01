@@ -114,8 +114,10 @@ class CezarImageFx(BasePlugin):
         self.portrait_cache = OrderedDict()
         self.portrait_generation = {}
         self.portrait_masks = {}
-        self.portrait_mask_events = {}
         self.portrait_settings = {}
+        self.portrait_requests = {}
+        self.portrait_worker_active = set()
+        self.portrait_lock = threading.Lock()
         self.frames = video.FrameHook(self.log, self._video_failed)
         self.viewer = None
         self.records = {}
@@ -161,9 +163,8 @@ class CezarImageFx(BasePlugin):
         for mask in self.portrait_masks.values():
             if mask is not None and not mask.isRecycled():
                 mask.recycle()
-        for event in self.portrait_mask_events.values():
-            event.set()
-        self.portrait_mask_events.clear()
+        with self.portrait_lock:
+            self.portrait_requests.clear()
         self.portrait_masks.clear()
         self.portrait_settings.clear()
         self.portrait_generation.clear()
@@ -287,9 +288,8 @@ class CezarImageFx(BasePlugin):
             self.audio_chain_overrides.pop(entry_key, None)
             self.portrait_generation.pop(entry_key, None)
             self.portrait_settings.pop(entry_key, None)
-            event = self.portrait_mask_events.pop(entry_key, None)
-            if event is not None:
-                event.set()
+            with self.portrait_lock:
+                self.portrait_requests.pop(entry_key, None)
             mask = self.portrait_masks.pop(entry_key, None)
             if mask is not None and not mask.isRecycled():
                 mask.recycle()
@@ -556,59 +556,67 @@ class CezarImageFx(BasePlugin):
         cached = self.portrait_cache.get(cache_key)
         if cached is not None:
             self.portrait_cache.move_to_end(cache_key)
+            with self.portrait_lock:
+                self.portrait_requests.pop(entry_key, None)
             self._display_portrait_preview(viewer, entry, cached)
             return
-        record = self.records.get(entry_key)
-        existing_mask = self.portrait_masks.get(entry_key) if mode == "ai" else None
-        mask_event = None
-        owns_mask_event = False
-        if mode == "ai" and existing_mask is None:
-            mask_event = self.portrait_mask_events.get(entry_key)
-            if mask_event is None:
-                mask_event = threading.Event()
-                self.portrait_mask_events[entry_key] = mask_event
-                owns_mask_event = True
+
+        with self.portrait_lock:
+            self.portrait_requests[entry_key] = (generation, amount, mode, viewer, entry)
+            if entry_key in self.portrait_worker_active:
+                return
+            self.portrait_worker_active.add(entry_key)
 
         def work():
-            bitmap = None
-            mask = existing_mask
-            failure = None
+            restart = False
             try:
-                if mode == "ai" and mask is None and not owns_mask_event:
-                    mask_event.wait(90)
-                    mask = self.portrait_masks.get(entry_key)
-                bitmap, mask = self.editor.render_portrait_preview(
-                    entry, record, amount, mode, mask)
-                if mask is not None and mode == "ai" and self.portrait_masks.get(entry_key) is None:
-                    self.portrait_masks[entry_key] = mask
-            except BaseException as error:
-                failure = str(error) or type(error).__name__
-                self.log(traceback.format_exc())
-            finally:
-                if owns_mask_event:
-                    mask_event.set()
-                    if self.portrait_mask_events.get(entry_key) is mask_event:
-                        self.portrait_mask_events.pop(entry_key, None)
+                while self.alive:
+                    with self.portrait_lock:
+                        request = self.portrait_requests.pop(entry_key, None)
+                    if request is None:
+                        break
+                    requested_generation, requested_amount, requested_mode, requested_viewer, requested_entry = request
+                    requested_key = (entry_key, requested_mode, int(round(requested_amount * 100)))
+                    bitmap = self.portrait_cache.get(requested_key)
+                    owned_bitmap = bitmap is None
+                    failure = None
+                    try:
+                        if bitmap is None:
+                            record = self.records.get(entry_key)
+                            mask = self.portrait_masks.get(entry_key) if requested_mode == "ai" else None
+                            bitmap, mask = self.editor.render_portrait_preview(
+                                requested_entry, record, requested_amount, requested_mode, mask)
+                            if mask is not None and requested_mode == "ai" and self.portrait_masks.get(entry_key) is None:
+                                self.portrait_masks[entry_key] = mask
+                    except BaseException as error:
+                        failure = str(error) or type(error).__name__
+                        self.log(traceback.format_exc())
 
-            def finish():
-                if mask is not None and mode == "ai" and self.portrait_masks.get(entry_key) is None:
-                    self.portrait_masks[entry_key] = mask
-                if failure is not None:
-                    if self.portrait_generation.get(entry_key) == generation:
-                        self._error(viewer, ("AI Portrait: " if mode == "ai" else "Portrait Lite: ") + failure)
-                    return
-                if (not self.alive or self.portrait_generation.get(entry_key) != generation
-                        or not call_private(viewer, "isVisible")):
-                    if bitmap is not None and not bitmap.isRecycled():
+                    current = (self.alive and
+                               self.portrait_generation.get(entry_key) == requested_generation)
+                    if failure is not None:
+                        if current:
+                            message = ("AI Portrait: " if requested_mode == "ai" else "Portrait Lite: ") + failure
+                            run_on_ui_thread(lambda v=requested_viewer, msg=message: self._error(v, msg))
+                        continue
+                    if current and bitmap is not None:
+                        if owned_bitmap:
+                            self.portrait_cache[requested_key] = bitmap
+                            self.portrait_cache.move_to_end(requested_key)
+                            while len(self.portrait_cache) > 5:
+                                self.portrait_cache.popitem(last=False)
+                        run_on_ui_thread(lambda v=requested_viewer, e=requested_entry, image=bitmap:
+                                         self._display_portrait_preview(v, e, image))
+                    elif owned_bitmap and bitmap is not None and not bitmap.isRecycled():
                         bitmap.recycle()
-                    return
-                self.portrait_cache[cache_key] = bitmap
-                self.portrait_cache.move_to_end(cache_key)
-                while len(self.portrait_cache) > 5:
-                    self.portrait_cache.popitem(last=False)
-                self._display_portrait_preview(viewer, entry, bitmap)
-
-            run_on_ui_thread(finish)
+            finally:
+                with self.portrait_lock:
+                    self.portrait_worker_active.discard(entry_key)
+                    if self.alive and entry_key in self.portrait_requests:
+                        self.portrait_worker_active.add(entry_key)
+                        restart = True
+                if restart:
+                    threading.Thread(target=work, name="cezar-portrait-preview", daemon=True).start()
 
         threading.Thread(target=work, name="cezar-portrait-preview", daemon=True).start()
 
