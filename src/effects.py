@@ -162,6 +162,32 @@ def grade(backend, source, p):
                 chain.release()
 
 
+# ---- Portrait Lite ----
+
+def portrait(backend, source, strength):
+    """Approximate center-subject portrait blur for devices without ML segmentation."""
+    width, height = backend.size(source)
+    amount = max(0.0, min(1.0, float(strength)))
+    if amount <= 0.001:
+        return backend.resize(source, width, height, True)
+    blurred = _Chain(backend, source)
+    try:
+        # Blur a half-resolution copy to keep memory and GPU time bounded.
+        small_w, small_h = max(2, width // 2), max(2, height // 2)
+        blurred.downscale(small_w, small_h)
+        radius = 0.035 + 0.085 * amount
+        _blur(backend, blurred, radius)
+        _blur(backend, blurred, radius * 0.72)
+        blurred.to(backend.resize(blurred.image, width, height, True))
+        return backend.shade(
+            shaders.PORTRAIT, [source, blurred.image],
+            {"uFocus": (0.50, 0.43, 0.235, 0.345),
+             "uFeather": (0.22, amount)},
+            width, height)
+    finally:
+        blurred.release()
+
+
 # ---- upscale ----
 
 def upscale_size(width, height):
@@ -220,6 +246,12 @@ _ENGINES = {"neural": neural, "y2k": y2k, "vibe": vibe, "grade": grade, "upscale
 
 
 def run(effect_id, backend, source):
+    if effect_id.startswith("portrait:"):
+        try:
+            strength = float(effect_id.split(":", 1)[1])
+        except (TypeError, ValueError):
+            raise ValueError("invalid Portrait Lite strength")
+        return portrait(backend, source, strength)
     profile, level = filters.split_id(effect_id)
     return _ENGINES[profile.engine](backend, source, profile.levels[level])
 
