@@ -60,6 +60,23 @@ def _build_options():
             enabled.append(name)
         except Exception as error:
             failures.append(name + ": " + str(error))
+
+    # Some bundled ML Kit revisions expose only per-subject output. Request
+    # subject bitmaps as a second, independent way to build the foreground.
+    try:
+        SubjectResultOptions = jclass(
+            "com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions$SubjectResultOptions"
+        )
+        subject_builder = SubjectResultOptions.Builder()
+        _invoke_noarg(subject_builder, "enableSubjectBitmap")
+        subject_options = _invoke_noarg(subject_builder, "build")
+        builder.getClass().getMethod(
+            "enableMultipleSubjects", subject_options.getClass()
+        ).invoke(builder, subject_options)
+        enabled.append("enableMultipleSubjects(enableSubjectBitmap)")
+    except Exception as error:
+        failures.append("enableMultipleSubjects: " + str(error))
+
     if not enabled:
         raise RuntimeError(
             "ML Kit SubjectSegmenterOptions не поддерживает вывод foreground bitmap/mask. "
@@ -100,9 +117,29 @@ def _result_bitmap(value, width, height):
         except Exception as error:
             failures.append(name + ": " + str(error))
     if confidence is None:
+        # Last fallback: compose the individually masked subject bitmaps into
+        # a full-size transparent foreground canvas.
+        try:
+            subjects = result_class.getMethod("getSubjects").invoke(value)
+            subject_count = int(subjects.size())
+            if subject_count > 0:
+                output = Bitmap.createBitmap(int(width), int(height), BitmapConfig.ARGB_8888)
+                Canvas = jclass("android.graphics.Canvas")
+                canvas = Canvas(output)
+                for index in range(subject_count):
+                    subject = subjects.get(index)
+                    subject_bitmap = _invoke_noarg(subject, "getBitmap")
+                    if subject_bitmap is None:
+                        continue
+                    start_x = int(_invoke_noarg(subject, "getStartX"))
+                    start_y = int(_invoke_noarg(subject, "getStartY"))
+                    canvas.drawBitmap(subject_bitmap, float(start_x), float(start_y), None)
+                return output
+        except Exception as error:
+            failures.append("getSubjects/getBitmap: " + str(error))
         raise RuntimeError(
-            "ML Kit не предоставляет foreground bitmap/mask. "
-                       + "; ".join(failures)
+            "ML Kit не вернул маску переднего плана или bitmap объекта. "
+            + "; ".join(failures)
         )
 
     # Some ML Kit variants return FloatBuffer directly; others wrap the mask
