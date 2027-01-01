@@ -76,10 +76,6 @@ class FxMenu:
 
     def _toggle_multi(self):
         self.multi = not self.multi
-        if self.multi:
-            self._show_chain_page()
-        else:
-            self._show_chain_page()
 
     def _show_chain_page(self):
         page = self.options.makeSwipeback() if self.levels is None else self.levels
@@ -103,6 +99,8 @@ class FxMenu:
         return page
 
     def _levels(self, profile_id, category_id):
+        self.current_profile = profile_id
+        self.current_category = category_id
         if self.levels is None:
             self.levels = self.options.makeSwipeback()
         else:
@@ -152,19 +150,9 @@ class FxMenu:
         self._refresh_levels()
 
     def _refresh_levels(self):
-        if self.levels is None:
+        if self.levels is None or not hasattr(self, "current_profile"):
             return
-        # Rebuild the currently visible profile page without changing navigation.
-        self.levels.getLinearLayout().removeAllViews()
-        page = self.levels
-        page.add(_icon("ic_ab_back"), "Цепочка эффектов", R(lambda: self._swipe().closeForeground()))
-        page.addGap()
-        for effect_id, repeat in self.chain:
-            page.add(0, "%s ×%d" % (effect_id, repeat),
-                     R(lambda key=effect_id: self._toggle_step(key)))
-            page.add(0, "−", R(lambda key=effect_id: self._bump(key, -1)))
-            page.add(0, "+", R(lambda key=effect_id: self._bump(key, 1)))
-        page.add(0, "Применить цепочку (%d)" % len(self.chain), R(self._apply_chain))
+        self._levels(self.current_profile, self.current_category)
 
     def _clear_chain(self):
         self.chain = []
