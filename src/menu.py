@@ -94,6 +94,8 @@ class FxMenu:
                 self.chain.append([effect_id, max(1, min(MAX_REPEAT, int(repeat)))])
         self.options = ItemOptions.makeOptions(container, Dark(), anchor, True)
         self.options.setGravity(Gravity.RIGHT)
+        # Keep the popup open for stateful selections; commit/cancel rows dismiss explicitly.
+        self.options.setDismissWithButtons(False)
         self.pages = {}
         self.options.addChecked(active_effect is None and not self.chain, "ORIGINAL",
                                 R(lambda: self._pick(None)))
@@ -145,6 +147,7 @@ class FxMenu:
 
     def _category(self, category):
         page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(LIST_HEIGHT_DP))
+        page.setDismissWithButtons(False)
         page.add(_icon("ic_ab_back"), category.title, R(lambda: self._swipe().closeForeground()))
         page.addGap()
         for entry in category.profiles:
@@ -158,6 +161,7 @@ class FxMenu:
         self.current_category = category_id
         if self.levels is None:
             self.levels = self.options.makeSwipeback()
+            self.levels.setDismissWithButtons(False)
         else:
             self.levels.getLinearLayout().removeAllViews()
         profile = filters.PROFILES[profile_id]
@@ -224,6 +228,7 @@ class FxMenu:
 
     def _portrait_page(self):
         page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(220))
+        page.setDismissWithButtons(False)
         page.add(_icon("ic_ab_back"), "Портрет", R(lambda: self._swipe().closeForeground()))
         page.addGap()
         page.add(0, ("✓ " if self.active_profile == "portrait" else "") +
@@ -272,6 +277,7 @@ class FxMenu:
     def _audio_levels(self):
         if self.audio_page is None:
             self.audio_page = self.options.makeScrollableSwipeback(AndroidUtilities.dp(LIST_HEIGHT_DP))
+            self.audio_page.setDismissWithButtons(False)
         else:
             self.audio_page.getLinearLayout().removeAllViews()
         page = self.audio_page
