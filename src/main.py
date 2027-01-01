@@ -346,7 +346,10 @@ class CezarImageFx(BasePlugin):
         if visible:
             active = self._active_effect(entry) is not None
             if self._is_video(entry):
-                active = active or bool(self.video.audio_chain_of(entry.savedFilterState))
+                entry_key = self.editor.key_of(entry)
+                active_audio = self.audio_chain_overrides.get(
+                    entry_key, self.video.audio_chain_of(entry.savedFilterState))
+                active = active or bool(active_audio)
             self._tint(button, active)
 
     def _tint(self, button, active):
