@@ -195,7 +195,10 @@ def with_audio_chain(state, chain):
     copy = _copy_state(state)
     if int(copy.blurType) != 0 and chain:
         raise ValueError("сначала отключите штатное размытие: его настройки заняты")
-    copy.blurExcludeSize = encode_audio_chain(chain)
+    if chain:
+        copy.blurExcludeSize = encode_audio_chain(chain)
+    elif audio_chain_of(copy):
+        copy.blurExcludeSize = 0.35
     untouched = all(not getattr(copy, name) for name in _VALUES)
     if untouched and copy.curvesToolValue.shouldBeSkipped() and not chain_of(copy) and not chain:
         return None
