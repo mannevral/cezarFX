@@ -37,7 +37,9 @@ class _NoopAudioVisualizer(dynamic_proxy(AudioVisualizerDelegate)):
         pass
 
     def needUpdate(self):
-        return False
+        # TeeAudioProcessor only forwards PCM while the delegate requests updates.
+        # This delegate is silent, but must request buffers for our hook to process.
+        return True
 
 
 class _LiveAudioProcessor:
@@ -381,31 +383,26 @@ class CezarImageFx(BasePlugin):
                 self.audio_sessions[identity] = processor
                 self.log("Audio FX PCM active: %s @ %d Hz / %d ch" %
                          (pending["chain"], sample_rate, channels))
+
+            # Exteraless 13.3.1 AudioRecoder.mix takes java.nio.ShortBuffer,
+            # not ByteBuffer. position()/limit() count 16-bit samples.
             buffer = next((arg for arg in param.args
                            if hasattr(arg, "position") and hasattr(arg, "get")
                            and hasattr(arg, "put")), None)
             if buffer is None:
-                self.log("Audio FX: AudioRecoder.mix не передал ByteBuffer")
+                self.log("Audio FX: AudioRecoder.mix не передал ShortBuffer")
                 return
             count = int(buffer.position())
             if count <= 0:
                 count = int(buffer.limit())
-            if count <= 0:
-                self.log("Audio FX: пустой PCM-буфер в mix")
-                return
-            # AudioRecoder.mix exposes signed 16-bit PCM in a ByteBuffer.
-            # Its position/limit are byte offsets, not sample counts.
-            buffer.order(ByteOrder.LITTLE_ENDIAN)
-            byte_count = count - (count % 2)
-            sample_count = byte_count // 2
+            sample_count = count - (count % processor.channels)
             if sample_count <= 0:
+                self.log("Audio FX: пустой ShortBuffer в mix")
                 return
-            samples = [int(buffer.getShort(index * 2)) for index in range(sample_count)]
-            pcm = struct.pack("<%dh" % sample_count, *samples)
-            processed = processor.process_pcm(pcm)
-            values = struct.unpack("<%dh" % sample_count, processed)
+            samples = [int(buffer.get(index)) for index in range(sample_count)]
+            values = processor.process_samples(samples)
             for index, value in enumerate(values):
-                buffer.putShort(index * 2, jshort(value))
+                buffer.put(index, jshort(value))
         except Exception:
             self.log("Audio FX PCM hook failed:\\n" + traceback.format_exc())
 
