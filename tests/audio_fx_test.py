@@ -72,7 +72,7 @@ class AudioFxTest(unittest.TestCase):
 
     def test_invalid_pcm_rejected(self):
         with self.assertRaises(ValueError):
-            audio_fx.apply_effect(b"\\x00", 16000, 1, "telephone")
+            audio_fx.apply_effect(bytes((0,)), 16000, 1, "telephone")
 
 
 if __name__ == "__main__":
