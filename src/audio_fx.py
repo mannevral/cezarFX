@@ -218,7 +218,7 @@ def apply_effect(pcm, sample_rate, channels, effect_id, intensity=1.0,
             mono = noisy
             mono = _lowpass(mono, sample_rate, 10500 - 2500 * amount)
 
-        source = _mix_mono(mono, channels)
+        source = _mix_mono(source, mono, channels)
         # Keep a sensible headroom after repeated processing.
         peak = max([abs(x) for x in source] or [1])
         if peak > 32767:
