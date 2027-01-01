@@ -28,7 +28,8 @@ class FxMenu:
 
     def __init__(self, container, anchor, active_effect, on_pick, is_video=False,
                  active_chain=None, on_pick_chain=None,
-                 active_audio_chain=None, on_pick_audio_chain=None):
+                 active_audio_chain=None, on_pick_audio_chain=None,
+                 max_chain_steps=None):
         self.on_pick = on_pick
         self.on_pick_chain = on_pick_chain
         self.on_pick_audio_chain = on_pick_audio_chain
@@ -38,6 +39,8 @@ class FxMenu:
         self.active = active_effect
         self.active_profile, _, self.active_level = (active_effect or "").partition(":")
         self.is_video = bool(is_video)
+        self.max_chain_steps = int(max_chain_steps if max_chain_steps is not None
+                                   else (4 if self.is_video else 999))
         self.multi = False
         self.chain = []
         for effect_id, repeat in (active_chain or ()):
@@ -120,7 +123,7 @@ class FxMenu:
                 self.levels.add(0, "+", R(lambda key=effect_id: self._bump(key, 1)))
         if self.multi:
             self.levels.addGap()
-            limit = "/2" if self.is_video else ""
+            limit = "/%d" % self.max_chain_steps if self.is_video else ""
             self.levels.add(0, "Применить цепочку (%d%s)" % (len(self.chain), limit), R(self._apply_chain))
         return self.levels
 
@@ -134,7 +137,7 @@ class FxMenu:
         selected, _ = self._step(effect_id)
         if selected:
             self.chain = [step for step in self.chain if step[0] != effect_id]
-        elif not self.is_video or len(self.chain) < 2:
+        elif len(self.chain) < self.max_chain_steps:
             self.chain.append([effect_id, 1])
         self._refresh_levels()
 
