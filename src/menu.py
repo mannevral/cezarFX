@@ -94,8 +94,8 @@ class FxMenu:
         self.options.addChecked(active_effect is None and not self.chain, "ORIGINAL",
                                 R(lambda: self._pick(None)))
         self.options.addGap()
-        self.options.add(0, "Мультивыбор: переключить",
-                         R(self._toggle_multi))
+        self.options.addChecked(self.multi, "Мультивыбор", R(self._toggle_multi))
+        self.multi_item = self.options.getLastView()
         if not self.is_video:
             self.options.addGap()
             self.options.add(0, "Портрет  ›", R(lambda: self._from_root(self._portrait_page())))
@@ -135,6 +135,8 @@ class FxMenu:
         # Root popup has dismissWithButtons(False): keep it open so the user can
         # immediately enter a profile and select multiple effects.
         self.multi = not self.multi
+        if self.multi_item is not None:
+            self.multi_item.setChecked(self.multi)
         if self.on_toggle_multi is not None:
             self.on_toggle_multi(self.multi)
 
