@@ -5,7 +5,7 @@ The model is downloaded by Google Play services on first use and runs locally.
 import threading
 import time
 
-from java import dynamic_proxy, jclass
+from java import dynamic_proxy, jarray, jclass, jint
 
 InputImage = jclass("com.google.mlkit.vision.common.InputImage")
 SubjectSegmentation = jclass("com.google.mlkit.vision.segmentation.subject.SubjectSegmentation")
@@ -14,6 +14,8 @@ OnSuccessListener = jclass("com.google.android.gms.tasks.OnSuccessListener")
 OnFailureListener = jclass("com.google.android.gms.tasks.OnFailureListener")
 CountDownLatch = jclass("java.util.concurrent.CountDownLatch")
 TimeUnit = jclass("java.util.concurrent.TimeUnit")
+Bitmap = jclass("android.graphics.Bitmap")
+BitmapConfig = jclass("android.graphics.Bitmap$Config")
 
 _lock = threading.Lock()
 _segmenter = None
@@ -44,9 +46,40 @@ class _Failure(dynamic_proxy(OnFailureListener)):
 def _client():
     global _segmenter
     if _segmenter is None:
-        options = SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
+        options = (SubjectSegmenterOptions.Builder()
+                   .enableForegroundBitmap()
+                   .enableForegroundConfidenceMask()
+                   .build())
         _segmenter = SubjectSegmentation.getClient(options)
     return _segmenter
+
+
+def _result_bitmap(value, width, height):
+    """Use Java reflection to avoid Python bridge ambiguity with getters."""
+    result_class = value.getClass()
+    try:
+        method = result_class.getMethod("getForegroundBitmap")
+        bitmap = method.invoke(value)
+        if bitmap is not None:
+            return bitmap
+    except Exception:
+        pass
+
+    # Fallback: create an alpha bitmap from ML Kit's confidence mask.
+    method = result_class.getMethod("getForegroundConfidenceMask")
+    confidence = method.invoke(value)
+    if confidence is None:
+        raise RuntimeError("ML Kit не вернул foreground bitmap или confidence mask")
+    pixels = jarray(jint)(width * height)
+    for index in range(width * height):
+        alpha = max(0, min(255, int(float(confidence.get(index)) * 255.0)))
+        color = (alpha << 24) | 0x00FFFFFF
+        if color >= 0x80000000:
+            color -= 0x100000000
+        pixels[index] = color
+    bitmap = Bitmap.createBitmap(width, height, BitmapConfig.ARGB_8888)
+    bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+    return bitmap
 
 
 def segment(source, timeout_seconds=90):
@@ -73,7 +106,9 @@ def segment(source, timeout_seconds=90):
                     time.sleep(2.0)
                     continue
                 raise RuntimeError("AI Portrait: " + last_error)
-            bitmap = result[0].getForegroundBitmap() if result[0] is not None else None
+            if result[0] is None:
+                raise RuntimeError("AI Portrait: ML Kit вернул пустой результат")
+            bitmap = _result_bitmap(result[0], int(source.getWidth()), int(source.getHeight()))
             if bitmap is None:
                 raise RuntimeError("AI Portrait: ML Kit не вернул маску объекта")
             return bitmap
