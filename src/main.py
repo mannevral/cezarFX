@@ -156,6 +156,8 @@ class CezarImageFx(BasePlugin):
         if isinstance(entry, jclass("org.telegram.messenger.MediaController$PhotoEntry")):
             entry_key = self.editor.key_of(entry)
             record = self.records.pop(entry_key, None)
+            self.menu_multi.pop(entry_key, None)
+            self.audio_chain_overrides.pop(entry_key, None)
             self.portrait_generation.pop(entry_key, None)
             for cache_key in [key for key in self.portrait_cache if key[0] == entry_key]:
                 self.portrait_cache.pop(cache_key, None)
@@ -174,6 +176,13 @@ class CezarImageFx(BasePlugin):
             info = get_private_field(message, "videoEditedInfo")
             state = get_private_field(info, "filterState") if info is not None else None
             chain = self.video.audio_chain_of(state)
+            if not chain and self.viewer is not None:
+                current_entry = self._current_entry(self.viewer)
+                if current_entry is not None:
+                    current_key = self.editor.key_of(current_entry)
+                    original_path = get_private_field(info, "originalPath")
+                    if original_path is not None and str(original_path) == str(current_entry.path):
+                        chain = self.audio_chain_overrides.get(current_key, ())
             if not chain or bool(get_private_field(info, "muted")):
                 return
             volume = float(get_private_field(info, "volume"))
@@ -218,6 +227,8 @@ class CezarImageFx(BasePlugin):
                     pending["chain"], sample_rate, channels)
                 processor.input_gain = pending["gain"]
                 self.audio_sessions[identity] = processor
+                self.log("Audio FX PCM active: %s @ %d Hz / %d ch" %
+                         (pending["chain"], sample_rate, channels))
             buffer = next((arg for arg in param.args
                            if hasattr(arg, "position") and hasattr(arg, "get")
                            and hasattr(arg, "put")), None)
