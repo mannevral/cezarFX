@@ -44,7 +44,7 @@ LEGACY_AUDIO_EFFECT_IDS = (
     "bitcrush", "lofi", "overdrive", "static", "robot", "echo", "small_room",
     "cave", "vinyl", "voice_feminine", "voice_masculine", "voice_child", "voice_deep",
 )
-AUDIO_EFFECT_IDS = tuple(audio_fx.PRESETS)
+AUDIO_EFFECT_IDS = ("telephone", "shakal")  # keep v2 numeric IDs stable
 AUDIO_EFFECT_INDEX = {effect: index + 1 for index, effect in enumerate(AUDIO_EFFECT_IDS)}
 
 
