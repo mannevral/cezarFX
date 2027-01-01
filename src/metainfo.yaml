@@ -1,8 +1,8 @@
 id: cezar_image_fx
 name: "ČEZAR FX"
-description: "Фото- и видеоэффекты, цепочки до четырёх визуальных шагов, Audio FX и смена голоса при экспорте видео, AI Upscale. Всё локально на устройстве."
+description: "Фото- и видеоэффекты, Audio FX, Portrait Lite и AI Upscale. Всё локально на устройстве."
 author: ČEZAR
-version: "2.4.0"
+version: "2.5.0"
 permissions:
   - ui
   - hooks
